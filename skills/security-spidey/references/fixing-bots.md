@@ -45,13 +45,17 @@ Call it before the first database write. The same shape works for hCaptcha and r
 
 If a visitor types the address that gets an email, your site can be used to flood that inbox. Keep the bot check in front of it, cap messages per address per day, and consider sending nothing until the person confirms.
 
-A public call that says "tell the owner about this record" must send once. Claim the record in one statement before sending, and send only if a row came back:
+A call that says "email someone about this record" must send once, whether or not the caller is signed in. Claim it in one statement before sending, and send only if a row came back:
 
 ```sql
-update bookings set owner_notified_at = now()
-where id = $1 and owner_notified_at is null
-returning id;
+insert into sent_notices (booking_id, kind) values ($1, $2)
+on conflict do nothing
+returning booking_id;
 ```
+
+- Keep the marker where whoever can trigger the message cannot edit it, such as a table only the server can touch. A `notified_at` column on a row its owner may update can simply be cleared.
+- Check the recipient too. If the owner of a record may rewrite the address on it, they can point your mail at anyone.
+- If the send fails, delete the claim, so the message can be retried and is not recorded as delivered.
 
 ## Writes that go straight to a hosted database
 
