@@ -8,7 +8,7 @@ It started with bots filling a signup form through a path that skipped the bot c
 
 | Step | Powered by | Looks for |
 | --- | --- | --- |
-| Bot-gate audit | built in | Public writes and emails with no check; checks that only some requests pass; widgets never verified on the server |
+| Bot-gate audit | built in | Public writes and emails with no check; checks that only some requests pass; widgets never verified on the server; Supabase rules and functions open to visitors; library sign-ups that email without a CAPTCHA |
 | Trace and fix | Claude, following [`SKILL.md`](skills/security-spidey/SKILL.md) | Every branch of every such endpoint |
 | Dependencies, secrets, config | [Trivy](https://github.com/aquasecurity/trivy) | Known vulnerabilities, committed secrets, misconfiguration |
 | Code patterns | [Semgrep](https://github.com/semgrep/semgrep) | Injection, XSS and other risky code |

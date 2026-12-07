@@ -38,10 +38,24 @@ Call it before the first database write. The same shape works for hCaptcha and r
 | Honeypot field | Skipped by targeted scripts; browser autofill can trip it and lose real people |
 | Refusing names like "Test" | The next request uses another name |
 | Origin or Referer check | A script sets any header it likes |
+| A database function or row rule open to visitors | A script calls the database with the public key and never loads your page |
+| A sign-up route supplied by a library | There is no code of yours to put the check in; turn on the library's CAPTCHA |
 
 ## Email
 
 If a visitor types the address that gets an email, your site can be used to flood that inbox. Keep the bot check in front of it, cap messages per address per day, and consider sending nothing until the person confirms.
+
+A public call that says "tell the owner about this record" must send once. Claim the record in one statement before sending, and send only if a row came back:
+
+```sql
+update bookings set owner_notified_at = now()
+where id = $1 and owner_notified_at is null
+returning id;
+```
+
+## Writes that go straight to a hosted database
+
+Move the write behind a server function that verifies the bot token and then writes with the service key, and take the permission away from visitors (`revoke execute ... from anon`, or drop the insert rule). Leaving the direct path in place leaves the hole.
 
 ## At the edge, without a deploy (Cloudflare)
 

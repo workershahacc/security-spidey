@@ -54,7 +54,15 @@ For each endpoint, open the code and list **every branch** that reaches a databa
 
 For each branch, name the gate that a script cannot pass: a server-verified bot token, a login, or a signed token the site issued. A rate limit, a honeypot, a blocked-name list, an Origin header check or a widget in the page is **not** such a gate. A branch without one is open.
 
-Also ask: can a caller choose who receives an email? Then bots can use the site to flood strangers' inboxes.
+Also ask: can a caller choose who receives an email? Then bots can use the site to flood strangers' inboxes. And can one request be sent again? A public "notify" call that does not mark its row as sent repeats the email as often as a script likes.
+
+Some doors have no handler to read, so check them as well:
+
+- **Hosted database (Supabase, Firebase):** the public key reaches the database directly. Row rules, public database functions and the provider's own sign-up route are endpoints.
+- **Sign-in libraries** (better-auth, Auth.js): their routes come from configuration. Find what they email, to whom, and whether a CAPTCHA is set.
+- **Dashboard settings** the code cannot show: say which ones the user has to check.
+
+A finding titled "confirm every branch refuses strangers" means a login or secret check was seen by name. Open it before calling it safe.
 
 ## 4. Report
 

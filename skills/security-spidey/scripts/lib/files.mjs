@@ -89,9 +89,9 @@ function declarationsOf(text) {
  * The text an endpoint can run: its own file, plus the top-level declarations it reaches by name,
  * here and in this project's imported modules. Looking only at reached declarations keeps a shared
  * helper module from lending its login check to an endpoint that never calls it.
- * files: every file it reached.
+ * files: every file it reached. entry: start from one declaration instead of the whole file.
  */
-export function reachableText(root, file) {
+export function reachableText(root, file, entry) {
   const modules = new Map();
   const load = (path) => {
     if (!modules.has(path)) {
@@ -102,7 +102,7 @@ export function reachableText(root, file) {
   };
   const seen = new Set();
   const parts = [];
-  const queue = [{ path: file, body: load(file).text }];
+  const queue = [{ path: file, body: entry ? (load(file).declarations.get(entry) ?? '') : load(file).text }];
   while (queue.length) {
     const { path, body } = queue.pop();
     parts.push(body);
