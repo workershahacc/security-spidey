@@ -1,0 +1,62 @@
+# Closing a bot hole
+
+## The one rule
+
+Every request that writes data or sends email passes a gate the server verifies, on every branch. If a branch cannot run the check (a plain HTML form, an old client), refuse that branch.
+
+## Server-side Turnstile check
+
+A widget in the page protects nothing by itself. The server must verify the token, and must fail closed.
+
+```js
+export async function verifyTurnstile(secret, token, ip, expectedHost) {
+  if (!secret) return false; // a lost setting must not open the form
+  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  const body = new URLSearchParams({ secret, response: token });
+  if (ip) body.set('remoteip', ip);
+  try {
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body, signal: AbortSignal.timeout(5000) });
+    const data = await res.json();
+    return data.success === true && (!expectedHost || data.hostname === expectedHost);
+  } catch {
+    return false; // a check that could not run is not a pass
+  }
+}
+```
+
+Call it before the first database write. The same shape works for hCaptcha and reCAPTCHA. On Vercel, `checkBotId()` from `botid/server` fills the same role.
+
+## Holes that look like protection
+
+| Pattern | Why bots get through |
+| --- | --- |
+| A second body format (form post next to JSON) | The check runs on one, not the other |
+| An old payload shape kept "for compatibility" | It predates the check |
+| `if (!secret) return 'skipped'` | One lost setting opens everything |
+| A limiter that allows the request when it errors | Failure becomes permission |
+| Rate limit only | Bots rotate networks and post slowly |
+| Honeypot field | Skipped by targeted scripts; browser autofill can trip it and lose real people |
+| Refusing names like "Test" | The next request uses another name |
+| Origin or Referer check | A script sets any header it likes |
+
+## Email
+
+If a visitor types the address that gets an email, your site can be used to flood that inbox. Keep the bot check in front of it, cap messages per address per day, and consider sending nothing until the person confirms.
+
+## At the edge, without a deploy (Cloudflare)
+
+Security → WAF → Custom rules → Edit expression, action **Block**. This refuses anything but JSON on your signup paths. Put your own paths in, and first make sure your real forms send exactly `application/json`:
+
+```text
+(http.request.method eq "POST"
+ and starts_with(http.request.uri.path, "/api/signup")
+ and not any(http.request.headers["content-type"][*] eq "application/json"))
+```
+
+It only covers your own domain, not a `*.pages.dev` or `*.workers.dev` address, and a bot that sends JSON passes it. It buys time; the code fix closes the hole. Cloudflare rate limiting rules and Bot Fight Mode add further layers.
+
+## After the fix
+
+- Look at what already got in. Delete junk only with the owner's approval, after a backup.
+- Check the email provider's logs for what was sent, and its bounce and complaint rates.
+- Watch signups for a few days. Turnstile stops scripted posts, not a person or a paid solving service filling the form.

@@ -1,0 +1,13 @@
+# OWASP Core Rule Set in front of your app. Replace "app" and the port with your own service.
+# Untested starting point. Pin the image to a digest once you have chosen one.
+services:
+  waf:
+    image: owasp/modsecurity-crs:nginx
+    ports:
+      - "80:8080"
+    environment:
+      BACKEND: http://app:3000
+      BLOCKING_PARANOIA: "1"
+      # Log what would be blocked. Change to "On" after the logs show no false positives.
+      MODSEC_RULE_ENGINE: DetectionOnly
+    restart: unless-stopped

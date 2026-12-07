@@ -1,0 +1,7 @@
+# Notes about your own sites and incidents. Never publish these.
+private/
+# Scan reports list weaknesses.
+.security-spidey/
+node_modules/
+.claude/settings.local.json
+*.log

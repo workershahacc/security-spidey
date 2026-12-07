@@ -1,0 +1,16 @@
+# CrowdSec reading nginx logs. Untested starting point. Pin a version tag before relying on it.
+# It only detects. Add a bouncer to block: https://docs.crowdsec.net/u/bouncers/intro
+services:
+  crowdsec:
+    image: crowdsecurity/crowdsec:latest
+    environment:
+      COLLECTIONS: crowdsecurity/nginx crowdsecurity/base-http-scenarios
+    volumes:
+      - ./acquis.yaml:/etc/crowdsec/acquis.yaml:ro
+      - /var/log/nginx:/var/log/nginx:ro
+      - crowdsec-data:/var/lib/crowdsec/data
+      - crowdsec-config:/etc/crowdsec
+    restart: unless-stopped
+volumes:
+  crowdsec-data:
+  crowdsec-config:
