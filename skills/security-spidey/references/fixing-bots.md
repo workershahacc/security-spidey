@@ -45,6 +45,8 @@ Call it before the first database write. The same shape works for hCaptcha and r
 
 If a visitor types the address that gets an email, your site can be used to flood that inbox. Keep the bot check in front of it, cap messages per address per day, and consider sending nothing until the person confirms.
 
+Check what goes in the message too. A name or note typed into a public form should not appear in mail to an address nobody has proved is theirs: escaping stops markup, but mail apps still turn a bare web address into a link. Escape typed text in every other email.
+
 A call that says "email someone about this record" must send once, whether or not the caller is signed in. Claim it in one statement before sending, and send only if a row came back:
 
 ```sql
@@ -71,7 +73,7 @@ Security → WAF → Custom rules → Edit expression, action **Block**. This re
  and not any(http.request.headers["content-type"][*] eq "application/json"))
 ```
 
-It only covers your own domain, not a `*.pages.dev` or `*.workers.dev` address, and a bot that sends JSON passes it. It buys time; the code fix closes the hole. Cloudflare rate limiting rules and Bot Fight Mode add further layers.
+It only covers your own domain, not a `*.pages.dev` or `*.workers.dev` address, and a bot that sends JSON passes it. It buys time; the code fix closes the hole. Cloudflare rate limiting rules and Bot Fight Mode add further layers. Before Bot Fight Mode, list what calls the site from outside (scheduled jobs, webhooks): it can challenge those too.
 
 ## After the fix
 

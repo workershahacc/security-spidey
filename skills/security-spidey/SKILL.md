@@ -54,7 +54,7 @@ For each endpoint, open the code and list **every branch** that reaches a databa
 
 For each branch, name the gate that a script cannot pass: a server-verified bot token, a login, or a signed token the site issued. A rate limit, a honeypot, a blocked-name list, an Origin header check or a widget in the page is **not** such a gate. A branch without one is open.
 
-Also ask: can a caller choose who receives an email? Then bots can use the site to flood strangers' inboxes. And can one request be sent again? A public "notify" call that does not mark its row as sent repeats the email as often as a script likes.
+Also ask: can a caller choose who receives an email? Then bots can use the site to flood strangers' inboxes, and any text they typed that lands in the message (a name, a note) is theirs to fill with links. And can one request be sent again? A public "notify" call that does not mark its row as sent repeats the email as often as a script likes.
 
 Some doors have no handler to read, so check them as well:
 
