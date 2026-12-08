@@ -36,6 +36,8 @@ export const SIGNALS = {
     /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+\w+\s+SET\b|\bDELETE\s+FROM\b|(?<!Object)\.(?:insert|upsert|create|createMany|insertOne|insertMany|updateOne|updateMany|deleteOne|deleteMany)\s*\(|\.from\(\s*['"]\w+['"]\s*\)[\s\S]{0,120}?\.(?:update|delete)\s*\(|\.(?:update|delete)\s*\(\s*\{\s*where\s*:|\b\w*KV\w*\.put\s*\(|\b(?:setDoc|addDoc|updateDoc)\s*\(/i,
   email:
     /api\.resend\.com|api\.sendgrid\.com|api\.postmarkapp\.com|api\.mailgun\.net|api\.brevo\.com|\bresend\.(?:emails|batch)\b|from\s+['"](?:resend|nodemailer|@sendgrid\/mail|postmark|mailgun\.js|@aws-sdk\/client-sesv?2?)['"]|\bsend(?:Mail|Email|_mail|_email)\w*\s*\(|\bsmtplib\b/i,
+  // Text messages cost money per send, so a public SMS endpoint is a bill as well as spam.
+  sms: /api\.twilio\.com|\bverifications\.create\s*\(|from\s+['"](?:twilio|@vonage\/server-sdk|plivo|msg91|africastalking|textlocal|@aws-sdk\/client-sns)['"]|require\(\s*['"](?:twilio|plivo)['"]\s*\)|\bsend_?(?:Sms|SMS|sms|Otp|OTP|otp)\w*\s*\(/,
   botCheck:
     /\bsiteverify\b|\bcheckBotId\s*\(|\bverify(?:Turnstile|Recaptcha|Captcha|HCaptcha)\w*\s*\(|\bverify_(?:turnstile|recaptcha|captcha|hcaptcha)\w*\s*\(|@arcjet\/|\bdetectBot\s*\(/i,
   login:
@@ -122,17 +124,18 @@ export function auditGates(root) {
   for (const { file, action, where: name, own, text: all } of units) {
     const seen = Object.fromEntries(Object.entries(SIGNALS).map(([key, re]) => [key, re.test(all)]));
     endpoints.push({ file, action, ...seen });
-    if (!seen.writes && !seen.email) continue;
+    const sends = seen.email || seen.sms;
+    if (!seen.writes && !sends) continue;
 
-    const acts = [seen.writes && 'writes data', seen.email && 'sends email'].filter(Boolean).join(' and ');
+    const acts = [seen.writes && 'writes data', seen.email && 'sends email', seen.sms && 'sends text messages'].filter(Boolean).join(' and ');
     if (!seen.botCheck) {
       const gated = seen.login || seen.signed;
-      if (gated && !seen.email) continue; // writes only, behind a login or signed token
+      if (gated && !sends) continue; // writes only, behind a login or signed token
       if (gated || seen.guard) {
         add('medium', 'No bot check: confirm every branch refuses strangers', name, `This endpoint ${acts}. A login or secret check was seen, but not which branches pass through it.`, 'Trace each branch to its write or email and confirm a stranger is refused first.');
       } else {
         add(
-          seen.email || !seen.rateLimit ? 'critical' : 'high',
+          sends || !seen.rateLimit ? 'critical' : 'high',
           'Public request with no bot check, login or signed token',
           name,
           `This endpoint ${acts}. ${seen.rateLimit ? 'A rate limit is the only brake, and a bot rotating networks or posting slowly stays under it.' : 'Nothing visible stops a script from calling it in a loop.'}`,

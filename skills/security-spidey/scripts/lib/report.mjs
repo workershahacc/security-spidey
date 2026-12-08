@@ -120,11 +120,11 @@ export function renderMarkdown({ when, checks, findings, endpoints, kinds = [], 
   lines.push('## What ran', '', '| Check | Target | Result | Note |', '| --- | --- | --- | --- |');
   for (const c of checks) lines.push(`| ${c.name} | ${cell(c.target)} | ${c.status} | ${cell(c.note)} |`);
 
-  const acting = endpoints.filter((e) => e.writes || e.email);
+  const acting = endpoints.filter((e) => e.writes || e.email || e.sms);
   if (acting.length) {
-    lines.push('', '## Endpoints that can write or send', '', '"yes" means the code was seen to be reachable from the endpoint, not that every branch passes through it. Trace each one.', '', '| Endpoint | Writes | Email | Bot check | Login | Signed token | Rate limit |', '| --- | --- | --- | --- | --- | --- | --- |');
+    lines.push('', '## Endpoints that can write or send', '', '"yes" means the code was seen to be reachable from the endpoint, not that every branch passes through it. Trace each one.', '', '| Endpoint | Writes | Email or SMS | Bot check | Login | Signed token | Rate limit |', '| --- | --- | --- | --- | --- | --- | --- |');
     const label = (e) => `${e.target ? `${e.target}: ` : ''}${e.file}${e.action ? `#${e.action}` : ''}`;
-    for (const e of acting) lines.push(`| ${cell(label(e))} |${yes(e.writes)} | ${yes(e.email)} | ${yes(e.botCheck)} | ${yes(e.login)} | ${yes(e.signed)} | ${yes(e.rateLimit)} |`);
+    for (const e of acting) lines.push(`| ${cell(label(e))} |${yes(e.writes)} | ${yes(e.email || e.sms)} | ${yes(e.botCheck)} | ${yes(e.login)} | ${yes(e.signed)} | ${yes(e.rateLimit)} |`);
   }
 
   lines.push('', '## Findings', '');

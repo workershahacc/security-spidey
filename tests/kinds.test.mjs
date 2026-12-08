@@ -1,6 +1,6 @@
 // One planted-holes fixture per kind of site, and a fixed twin that must stay quiet.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -164,4 +164,18 @@ test('the older fixtures give the lessons findings they were built to show', () 
   ]);
   assert.deepEqual(codeLines('express-app'), ['medium: Record updated with whatever the client sent @ server.js:5']);
   for (const quiet of ['auth-library', 'guarded', 'named-guard']) assert.deepEqual(codeLines(quiet), [], quiet);
+});
+
+test('a public endpoint that sends text messages is treated like one that sends email', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spidey-sms-'));
+  try {
+    cpSync(fixture('shop-fixed/package.json'), join(dir, 'package.json'));
+    const route = join(dir, 'app', 'api', 'otp');
+    mkdirSync(route, { recursive: true });
+    writeFileSync(join(route, 'route.ts'), "import twilio from 'twilio';\nconst client = twilio(process.env.SID, process.env.TOKEN);\nexport async function POST(req: Request) {\n  const { phone } = await req.json();\n  await client.verify.v2.services(process.env.VERIFY!).verifications.create({ to: phone, channel: 'sms' });\n  return Response.json({ ok: true });\n}\n");
+    const found = auditGates(dir).findings.map((f) => `${f.severity}: ${f.title} @ ${f.where}: ${f.detail}`);
+    assert.deepEqual(found, ['critical: Public request with no bot check, login or signed token @ app/api/otp/route.ts: This endpoint writes data and sends text messages. Nothing visible stops a script from calling it in a loop.']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

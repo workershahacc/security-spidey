@@ -157,7 +157,9 @@ for (const folder of folders) {
   const code = auditCode(project, gates);
   record('code checks', folder, { status: 'ran', note: `${code.units.length} request handler(s)`, findings: code.findings });
   record('trivy', folder, values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder));
-  record('semgrep', folder, values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder));
+  const semgrep = values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder);
+  record('semgrep', folder, semgrep);
+  if (semgrep.status === 'ran') manual.add("Code the project tells Semgrep to skip (its .semgrepignore file and nosemgrep comments): Semgrep honours them, so look at what they exclude.");
   record('betterleaks', folder, values['no-betterleaks'] ? { status: 'skipped', note: '--no-betterleaks', findings: [] } : runBetterleaks(folder));
   record('zizmor', folder, values['no-zizmor'] ? { status: 'skipped', note: '--no-zizmor', findings: [] } : runZizmor(folder));
 }
