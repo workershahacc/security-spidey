@@ -1,0 +1,49 @@
+# Copy this file to .github/workflows/security-spidey.yml in your own repository.
+# On each pull request it checks the files the pull request changes and fails on critical or
+# high findings. It reads your code only: no secrets, no write access, nothing deployed.
+#
+# Before using it, replace SPIDEY_COMMIT with the full commit SHA of security-spidey you have
+# looked at, so a later change to security-spidey cannot change what runs in your CI.
+name: security-spidey
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: security-spidey on changed files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # --changed needs the base branch's history
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Get security-spidey at a fixed commit
+        env:
+          SPIDEY_COMMIT: replace-with-a-full-commit-sha
+        run: |
+          git init -q "$RUNNER_TEMP/spidey"
+          git -C "$RUNNER_TEMP/spidey" fetch -q --depth 1 https://github.com/workershahacc/security-spidey "$SPIDEY_COMMIT"
+          git -C "$RUNNER_TEMP/spidey" checkout -q FETCH_HEAD
+      - name: Check what this pull request changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          node "$RUNNER_TEMP/spidey/skills/security-spidey/scripts/spidey.mjs" . --changed "origin/$BASE_REF" --no-zap --no-semgrep --out "$RUNNER_TEMP/report"
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          # 1: critical or high findings. 2: a check could not run (a scanner is not installed here); warn only.
+          if [ "$code" -eq 2 ]; then echo "::warning::Some checks did not run. The summary lists them."; exit 0; fi
+          exit "$code"

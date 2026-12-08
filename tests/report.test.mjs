@@ -17,7 +17,7 @@ test('the kind of project is read from its code, and --kind replaces the guess',
 
 test('an unknown --kind stops the run before anything is scanned', () => {
   const cli = fileURLToPath(new URL('../skills/security-spidey/scripts/spidey.mjs', import.meta.url));
-  const out = spawnSync(process.execPath, [cli, fixture('guarded'), '--kind', 'casino', '--no-trivy', '--no-semgrep'], { encoding: 'utf8' });
+  const out = spawnSync(process.execPath, [cli, fixture('guarded'), '--kind', 'casino', '--no-trivy', '--no-semgrep', '--no-betterleaks', '--no-zizmor'], { encoding: 'utf8' });
   assert.equal(out.status, 64);
   assert.match(out.stderr, /Unknown kind/);
 });

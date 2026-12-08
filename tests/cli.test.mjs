@@ -11,7 +11,7 @@ const cli = path('../skills/security-spidey/scripts/spidey.mjs');
 
 function run(fixture) {
   const out = mkdtempSync(join(tmpdir(), 'spidey-test-'));
-  const result = spawnSync(process.execPath, [cli, path(`./fixtures/${fixture}`), '--no-trivy', '--no-semgrep', '--out', out], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [cli, path(`./fixtures/${fixture}`), '--no-trivy', '--no-semgrep', '--no-betterleaks', '--no-zizmor', '--out', out], { encoding: 'utf8' });
   const read = (name) => readFileSync(join(out, name), 'utf8');
   const files = { report: read('report.md'), ignore: read('.gitignore') };
   rmSync(out, { recursive: true, force: true });

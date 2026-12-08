@@ -3,11 +3,13 @@
 import { existsSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { changedFiles, scopeFilter } from './lib/changed.mjs';
 import { auditCode } from './lib/code.mjs';
 import { auditGates } from './lib/gates.mjs';
 import { detectKinds, indexProject, KINDS, platformChecklist } from './lib/project.mjs';
 import { countBySeverity, writeReport } from './lib/report.mjs';
-import { isLocalHost, runSemgrep, runTrivy, runZap, toolStatus } from './lib/scanners.mjs';
+import { isLocalHost, runBetterleaks, runSemgrep, runTrivy, runZap, runZizmor, toolStatus } from './lib/scanners.mjs';
+import { BY_HAND, installTool, PINNED, TOOLS_DIR, uninstallTools } from './lib/tools.mjs';
 import { checkDns, checkSite } from './lib/web.mjs';
 
 const USAGE = `Usage: node spidey.mjs [project folder ...] [https://site-you-own ...] [options]
@@ -16,29 +18,46 @@ With no target, the current folder is scanned. Only scan code and sites you own.
 
   --no-trivy     skip dependency, secret and misconfiguration scan
   --no-semgrep   skip code pattern scan
+  --no-betterleaks  skip the second secret scan
+  --no-zizmor    skip the GitHub Actions workflow scan
   --no-zap       skip the ZAP scan of live sites
   --active       ZAP active scan; local addresses only (localhost, 127.0.0.1, *.test)
   --probe        also ask a live site for files nothing links to (.env, .git, backups)
                  and send a made-up Origin; only for a site that is yours
+  --changed <ref>  report only findings in files changed since <ref> (for pull requests)
   --kind <list>  what the project is, when the guess is wrong: ${Object.keys(KINDS).join(', ')}
   --out <dir>    where to write the report (default: <first project>/.security-spidey)
   doctor         show which tools are installed
+  install <tool> download a pinned, checksum-verified copy: ${Object.keys(PINNED).join(', ')}
+  uninstall      remove the copies install downloaded
 
 Exit code: 1 critical or high findings, 2 a check did not run, 0 otherwise.`;
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    'no-trivy': { type: 'boolean' },
-    'no-semgrep': { type: 'boolean' },
-    'no-zap': { type: 'boolean' },
-    active: { type: 'boolean' },
-    probe: { type: 'boolean' },
-    kind: { type: 'string' },
-    out: { type: 'string' },
-    help: { type: 'boolean', short: 'h' },
-  },
-});
+let parsed;
+try {
+  parsed = parseArgs({
+    allowPositionals: true,
+    options: {
+      'no-trivy': { type: 'boolean' },
+      'no-semgrep': { type: 'boolean' },
+      'no-zap': { type: 'boolean' },
+      'no-betterleaks': { type: 'boolean' },
+      'no-zizmor': { type: 'boolean' },
+      changed: { type: 'string' },
+      active: { type: 'boolean' },
+      probe: { type: 'boolean' },
+      kind: { type: 'string' },
+      out: { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+} catch (err) {
+  console.error(`${err.message}
+
+${USAGE}`);
+  process.exit(64);
+}
+const { values, positionals } = parsed;
 
 if (values.help) {
   console.log(USAGE);
@@ -48,6 +67,29 @@ if (positionals[0] === 'doctor') {
   const tools = toolStatus();
   for (const [name, path] of Object.entries(tools)) console.log(`${path ? 'ok     ' : 'MISSING'} ${name}${path ? `  ${path}` : ''}`);
   process.exit(Object.values(tools).every(Boolean) ? 0 : 2);
+}
+
+if (positionals[0] === 'install') {
+  const wanted = positionals.slice(1);
+  const unknown = wanted.filter((t) => !PINNED[t]);
+  if (!wanted.length || unknown.length) {
+    console.error(`${unknown.length ? `Not something install can fetch: ${unknown.join(', ')}
+` : ''}Choose from: ${Object.keys(PINNED).join(', ')}`);
+    for (const [name, how] of Object.entries(BY_HAND)) console.error(`  ${name}: ${how}`);
+    process.exit(64);
+  }
+  try {
+    for (const tool of wanted) await installTool(tool);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+if (positionals[0] === 'uninstall') {
+  uninstallTools();
+  console.log(`Removed ${TOOLS_DIR} (tools you installed yourself are untouched).`);
+  process.exit(0);
 }
 
 const urls = positionals.filter((p) => /^https?:\/\//i.test(p));
@@ -69,16 +111,35 @@ const chosenKinds = values.kind?.split(',').map((k) => k.trim()).filter(Boolean)
 // With several projects, say which one each line belongs to.
 const label = (folder) => (folders.length > 1 ? basename(folder) : '');
 
+// --changed: per project, which findings to show. Hidden ones are counted, never silently dropped.
+const scopes = new Map();
+let hidden = 0;
+let changedCount = 0;
+
 function record(name, target, result) {
   checks.push({ name, target: basename(target) || target, status: result.status, note: result.note });
   const project = folders.includes(target) ? label(target) : '';
-  findings.push(...result.findings.map((f) => (project ? { ...f, target: project } : f)));
-  console.log(`  ${name}: ${result.status}, ${result.findings.length} finding(s)${result.note ? ` (${result.note})` : ''}`);
+  const keep = scopes.get(target);
+  const shown = keep ? result.findings.filter(keep) : result.findings;
+  hidden += result.findings.length - shown.length;
+  findings.push(...shown.map((f) => (project ? { ...f, target: project } : f)));
+  console.log(`  ${name}: ${result.status}, ${shown.length} finding(s)${keep && shown.length < result.findings.length ? ` (${result.findings.length - shown.length} outside the change)` : ''}${result.note ? ` (${result.note})` : ''}`);
 }
 
 for (const folder of folders) {
   console.log(`\nProject ${folder}`);
   const gates = auditGates(folder);
+  if (values.changed) {
+    try {
+      const changed = changedFiles(folder, values.changed);
+      changedCount += changed.size;
+      scopes.set(folder, scopeFilter(folder, changed, gates.units));
+      console.log(`  ${changed.size} file(s) changed since ${values.changed}`);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(64);
+    }
+  }
   endpoints.push(...gates.endpoints.map((e) => (label(folder) ? { ...e, target: label(folder) } : e)));
   record('bot-gate audit', folder, { status: 'ran', note: `${gates.endpoints.length} endpoint file(s)${gates.platforms.length ? `; ${gates.platforms.join(', ')}` : ''}`, findings: gates.findings });
   const project = indexProject(folder);
@@ -97,6 +158,8 @@ for (const folder of folders) {
   record('code checks', folder, { status: 'ran', note: `${code.units.length} request handler(s)`, findings: code.findings });
   record('trivy', folder, values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder));
   record('semgrep', folder, values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder));
+  record('betterleaks', folder, values['no-betterleaks'] ? { status: 'skipped', note: '--no-betterleaks', findings: [] } : runBetterleaks(folder));
+  record('zizmor', folder, values['no-zizmor'] ? { status: 'skipped', note: '--no-zizmor', findings: [] } : runZizmor(folder));
 }
 
 for (const url of urls) {
@@ -120,8 +183,17 @@ for (const url of urls) {
 }
 
 const out = values.out ? resolve(values.out) : join(folders[0] ?? process.cwd(), '.security-spidey');
-const path = writeReport(out, { when: new Date().toISOString(), checks, findings, endpoints, kinds, manual: [...manual] });
-const counts = countBySeverity(findings);
+// Two checks can find the same thing (both secret scanners, a code check and zizmor): show it once.
+const seen = new Set();
+const unique = findings.filter((f) => {
+  const key = `${f.target ?? ''}|${/^Secret in a file/.test(f.title) ? 'secret' : f.title}|${f.where}`;
+  if (seen.has(key)) return false;
+  seen.add(key);
+  return true;
+});
+const scope = values.changed ? `Only findings in the ${changedCount} file(s) changed since ${values.changed}, and in request handlers that use them, are shown. ${hidden} finding(s) elsewhere in the project were left out. Run without --changed to see everything.` : undefined;
+const path = writeReport(out, { when: new Date().toISOString(), checks, findings: unique, endpoints, kinds, manual: [...manual], scope });
+const counts = countBySeverity(unique);
 console.log(`\n${Object.entries(counts).map(([s, n]) => `${n} ${s}`).join(', ')}`);
 console.log(`Report: ${path}`);
 process.exitCode = counts.critical + counts.high ? 1 : checks.some((c) => c.status !== 'ran') ? 2 : 0;

@@ -1,0 +1,43 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: npm test (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [20, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      # No scanner is installed on these runners: the run must still finish, report its findings
+      # and list every check that could not run.
+      - name: A run with no scanners finishes and says what it skipped
+        shell: bash
+        run: |
+          set +e
+          node skills/security-spidey/scripts/spidey.mjs tests/fixtures/shop-open --out "$RUNNER_TEMP/report"
+          code=$?
+          set -e
+          test "$code" -eq 1
+          grep -q '## Not checked' "$RUNNER_TEMP/report/report.md"
+          grep -q 'is not installed' "$RUNNER_TEMP/report/report.md"

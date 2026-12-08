@@ -1,9 +1,9 @@
-// Trivy, Semgrep and ZAP: find the installed tool, run it, turn its JSON into findings.
+// Trivy, Semgrep, betterleaks, zizmor and ZAP: find the installed tool, run it, turn its JSON into findings.
 // None of their code is bundled here. A tool that is missing or fails is reported, never counted as clean.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, relative } from 'node:path';
 import { SKIP_DIRS } from './files.mjs';
 import { DATA_DIR, installedPath } from './tools.mjs';
 
@@ -61,9 +61,14 @@ function findZap() {
   return undefined;
 }
 
+const findPinnedOrPath = (tool) => pinned(tool) ?? onPath(tool);
+
 export function toolStatus() {
-  return { trivy: findTrivy(), semgrep: findSemgrep(), zap: findZap(), java: findJava() };
+  return { trivy: findTrivy(), semgrep: findSemgrep(), betterleaks: findPinnedOrPath('betterleaks'), zizmor: findPinnedOrPath('zizmor'), zap: findZap(), java: findJava() };
 }
+
+/** The environment without anything that points a scanner at outside config or hands it a token. */
+const cleanEnv = (names) => Object.fromEntries(Object.entries(process.env).filter(([k]) => !names.includes(k.toUpperCase())));
 
 const run = (command, args, options = {}) => spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 20 * 60_000, ...options });
 const tail = (out) => `${out.error?.message ?? ''}\n${out.stderr ?? ''}\n${out.stdout ?? ''}`.trim().split('\n').slice(-4).join(' | ').slice(0, 600);
@@ -220,4 +225,103 @@ export function runZap(url, options = {}) {
   rmSync(dir, { recursive: true, force: true });
   if (!report) return { status: 'failed', note: tail(out), findings: [] };
   return { status: 'ran', note: options.active ? 'active scan' : 'passive scan, no forms submitted', findings: parseZap(report) };
+}
+
+const SECRET_FIX = 'Revoke the secret, issue a new one and keep it out of the repository. Deleting the file does not help while the old value still works.';
+
+/** Location and rule only. betterleaks runs with --redact, and Secret, Match and Line are never read. */
+export function parseBetterleaks(report, root) {
+  return (Array.isArray(report) ? report : []).map((f) => ({
+    tool: 'betterleaks',
+    severity: 'high',
+    title: `Secret in a file: ${f.RuleID}`,
+    where: `${relative(root, String(f.File)).replaceAll('\\', '/')}:${f.StartLine}`,
+    detail: String(f.Description ?? f.RuleID).slice(0, 200),
+    fix: SECRET_FIX,
+    sheet: 'secrets',
+    confidence: 'pattern',
+    verify: 'Confirm the old key is refused by its provider, then run security-spidey again.',
+  }));
+}
+
+/**
+ * Files on disk only, not git history: reading history runs git log -p, which runs any textconv
+ * filter the project's own .git/config names. No ignore file, allow comment, config or baseline
+ * from the project is honoured, and nothing is checked against live APIs.
+ */
+export function betterleaksArgs(root, output, ignoreDir) {
+  return ['dir', '--redact', '--no-banner', '--no-color', '--ignore-gitleaks-allow', '-i', ignoreDir, '-l', 'error', '--max-target-megabytes', '5', '-f', 'json', '-r', output, root];
+}
+
+export function runBetterleaks(root) {
+  const tool = findPinnedOrPath('betterleaks');
+  if (!tool) return { status: 'missing', note: 'betterleaks is not installed', findings: [] };
+  const dir = scratch('betterleaks');
+  const output = join(dir, 'report.json');
+  const out = run(tool, betterleaksArgs(root, output, dir), { cwd: dir, env: cleanEnv(['BETTERLEAKS_CONFIG', 'GITLEAKS_CONFIG', 'BETTERLEAKS_CONFIG_TOML', 'GITLEAKS_CONFIG_TOML']) });
+  const report = readJson(output);
+  rmSync(dir, { recursive: true, force: true });
+  if (!report || (out.status !== 0 && out.status !== 1)) return { status: 'failed', note: tail(out), findings: [] };
+  return { status: 'ran', note: '', findings: parseBetterleaks(report, root) };
+}
+
+const ZIZMOR = {
+  'template-injection': ['Workflow runs text from an issue or pull request as a command', 'Anyone who opens an issue or pull request can run commands in your workflow, with its token and secrets.'],
+  'dangerous-triggers': ['Workflow runs with your secrets on events strangers can start', 'A pull request from a fork can reach your secrets and write access.'],
+  'excessive-permissions': ['Workflow token has more rights than it needs', 'If any step is tricked or a used action is hijacked, the token can push code or change releases.'],
+  artipacked: ['Workflow leaves its GitHub token in the checked-out folder', 'A later step or an uploaded artifact can carry the token out.'],
+  'unpinned-uses': ['Workflow uses an action by a tag that can be moved', "Whoever controls that action can change what runs in your workflow, as happened with tj-actions/changed-files."],
+  'impostor-commit': ['Workflow pins an action to a commit from someone else\'s fork', 'The commit looks official but is not part of the action.'],
+  'ref-confusion': ['Workflow action tag and branch share a name', 'Someone can make the name point at different code.'],
+  'known-vulnerable-actions': ['Workflow uses an action with a known hole', 'The hole is public, so attackers know how to use it.'],
+  'cache-poisoning': ['Release workflow restores a cache others can fill', 'Poisoned cache content can end up in what you publish.'],
+  'github-env': ['Workflow lets outside text set environment variables', 'That can be turned into running commands in the workflow.'],
+  'insecure-commands': ['Workflow turns on commands GitHub disabled as unsafe', 'Log output can then change environment variables and paths.'],
+  'hardcoded-container-credentials': ['Password written into a workflow', 'Anyone who can read the repository has it.'],
+  'secrets-inherit': ['Workflow hands all its secrets to another workflow', 'Every secret is exposed to code that needs only some.'],
+  'overprovisioned-secrets': ['Workflow hands every secret to one step', 'One mistake in that step exposes all of them.'],
+  'self-hosted-runner': ['Workflow runs on a machine of yours', "On a public repository, strangers' pull requests can run code there."],
+  'bot-conditions': ['Workflow trusts a bot name that can be faked', 'A check on the actor name can be passed by someone else.'],
+  'unpinned-images': ['Workflow uses a container image that can change', 'Whoever controls the image controls what runs.'],
+  'use-trusted-publishing': ['Package published with a long-lived token', 'A leaked token lets anyone publish as you. Trusted publishing needs no token.'],
+};
+
+/** zizmor's JSON: rows are 0-based, paths are relative to the folder it was given. */
+export function parseZizmor(report) {
+  const severity = { High: 'high', Medium: 'medium', Low: 'low', Informational: 'info', Unknown: 'info' };
+  return (Array.isArray(report) ? report : []).map((f) => {
+    const place = f.locations?.find((l) => l.symbolic?.kind === 'Primary') ?? f.locations?.[0];
+    const file = String(place?.symbolic?.key?.Local?.given_path ?? place?.symbolic?.key?.Local?.verbatim_path ?? '?').replaceAll('\\', '/').replace(/^\.\//, '');
+    const row = place?.concrete?.location?.start_point?.row;
+    const [title, impact] = ZIZMOR[f.ident] ?? [`Workflow problem: ${f.desc}`, f.desc];
+    return {
+      tool: 'zizmor',
+      severity: severity[f.determinations?.severity] ?? 'info',
+      title,
+      where: row === undefined ? file : `${file}:${row + 1}`,
+      impact,
+      detail: f.desc,
+      fix: `See https://docs.zizmor.sh/audits/#${f.ident}`,
+      sheet: 'ci',
+      confidence: f.determinations?.confidence === 'High' ? 'seen' : 'pattern',
+    };
+  });
+}
+
+/** Offline only, with no token, and no zizmor config or ignore comments from the project. */
+export function runZizmor(root) {
+  if (!existsSync(join(root, '.github'))) return { status: 'ran', note: 'no .github folder', findings: [] };
+  const tool = findPinnedOrPath('zizmor');
+  if (!tool) return { status: 'missing', note: 'zizmor is not installed', findings: [] };
+  const out = run(tool, ['--offline', '--no-config', '--no-ignores', '--no-progress', '--format', 'json', '-q', '.'], {
+    cwd: root,
+    env: cleanEnv(['GH_TOKEN', 'GITHUB_TOKEN', 'ZIZMOR_GITHUB_TOKEN', 'ZIZMOR_CONFIG', 'GH_HOST']),
+  });
+  let report = null;
+  try {
+    report = JSON.parse(out.stdout);
+  } catch {}
+  // 0 is clean, 10 to 14 mean findings by highest severity; anything else is a failure.
+  if (!report || !(out.status === 0 || (out.status >= 10 && out.status <= 14))) return { status: 'failed', note: tail(out), findings: [] };
+  return { status: 'ran', note: '', findings: parseZizmor(report) };
 }
