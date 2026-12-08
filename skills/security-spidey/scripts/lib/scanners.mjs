@@ -2,13 +2,14 @@
 // None of their code is bundled here. A tool that is missing or fails is reported, never counted as clean.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { SKIP_DIRS } from './files.mjs';
+import { DATA_DIR, installedPath } from './tools.mjs';
 
+export { DATA_DIR };
 const WINDOWS = process.platform === 'win32';
-const LOCAL = process.env.LOCALAPPDATA || join(homedir(), '.local', 'share');
-export const DATA_DIR = join(LOCAL, 'security-spidey');
+const LOCAL = process.env.LOCALAPPDATA || join(DATA_DIR, '..');
 
 const exe = (name) => (WINDOWS ? `${name}.exe` : name);
 const listDir = (dir) => {
@@ -19,11 +20,13 @@ const listDir = (dir) => {
   }
 };
 const onPath = (name) => (process.env.PATH ?? '').split(delimiter).map((dir) => join(dir, exe(name))).find((p) => existsSync(p));
+// The pinned copy from `spidey.mjs install` wins over whatever else is on the machine.
+const pinned = (tool) => (existsSync(installedPath(tool)) ? installedPath(tool) : undefined);
 
 function findTrivy() {
   const winget = join(LOCAL, 'Microsoft', 'WinGet', 'Packages');
   const packaged = listDir(winget).filter((d) => d.startsWith('AquaSecurity.Trivy')).map((d) => join(winget, d, 'trivy.exe'));
-  return onPath('trivy') ?? packaged.find((p) => existsSync(p));
+  return pinned('trivy') ?? onPath('trivy') ?? packaged.find((p) => existsSync(p));
 }
 
 function findSemgrep() {
@@ -97,13 +100,21 @@ export function parseTrivy(report) {
   return findings;
 }
 
+/**
+ * No usage data, no update check, and no settings read from the scanned project: Trivy otherwise loads
+ * trivy.yaml, .trivyignore and trivy-secret.yaml from where it runs, so a project could hide its own findings.
+ */
+export function trivyArgs(root, output) {
+  const skip = [...SKIP_DIRS].flatMap((d) => ['--skip-dirs', `**/${d}`]);
+  return ['fs', '--scanners', 'vuln,secret,misconfig', '--format', 'json', '--output', output, '--quiet', '--disable-telemetry', '--skip-version-check', '--config', '', '--ignorefile', '', '--secret-config', '', ...skip, root];
+}
+
 export function runTrivy(root) {
   const trivy = findTrivy();
   if (!trivy) return { status: 'missing', note: 'Trivy is not installed', findings: [] };
   const dir = scratch('trivy');
   const output = join(dir, 'trivy.json');
-  const skip = [...SKIP_DIRS].flatMap((d) => ['--skip-dirs', `**/${d}`]);
-  const out = run(trivy, ['fs', '--scanners', 'vuln,secret,misconfig', '--format', 'json', '--output', output, '--quiet', ...skip, root]);
+  const out = run(trivy, trivyArgs(root, output), { cwd: dir });
   const report = readJson(output);
   rmSync(dir, { recursive: true, force: true });
   if (out.status !== 0 || !report) return { status: 'failed', note: tail(out), findings: [] };
