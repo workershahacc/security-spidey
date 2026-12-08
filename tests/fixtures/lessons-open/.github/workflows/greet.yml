@@ -1,0 +1,13 @@
+name: greet
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: '*/10 * * * *'
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      # Planted: the issue title is pasted into a shell command.
+      - run: echo "Thanks for ${{ github.event.issue.title }}"
+      - run: curl -fsS https://www.example.com/api/send-reminders

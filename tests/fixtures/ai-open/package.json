@@ -1,0 +1,1 @@
+{ "name": "ai-open", "private": true, "scripts": { "build": "next build" }, "dependencies": { "next": "16.0.0", "react": "19.0.0", "openai": "6.0.0" } }

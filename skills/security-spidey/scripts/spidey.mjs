@@ -3,6 +3,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { auditCode } from './lib/code.mjs';
 import { auditGates } from './lib/gates.mjs';
 import { detectKinds, indexProject, KINDS, platformChecklist } from './lib/project.mjs';
 import { countBySeverity, writeReport } from './lib/report.mjs';
@@ -89,6 +90,8 @@ for (const folder of folders) {
   for (const k of found) for (const item of KINDS[k.kind].manual) manual.add(item);
   for (const item of platformChecklist(gates.platforms)) manual.add(item);
   console.log(`  looks like: ${found.map((k) => k.kind).join(', ') || 'nothing in particular'}`);
+  const code = auditCode(project, gates);
+  record('code checks', folder, { status: 'ran', note: `${code.units.length} request handler(s)`, findings: code.findings });
   record('trivy', folder, values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder));
   record('semgrep', folder, values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder));
 }

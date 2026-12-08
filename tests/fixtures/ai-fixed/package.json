@@ -1,0 +1,1 @@
+{ "name": "ai-fixed", "private": true, "scripts": { "build": "next build" }, "dependencies": { "next": "16.0.0", "react": "19.0.0", "openai": "6.0.0", "next-auth": "4.24.0", "@upstash/ratelimit": "2.0.0" } }

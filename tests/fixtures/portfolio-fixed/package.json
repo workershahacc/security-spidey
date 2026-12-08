@@ -1,0 +1,1 @@
+{ "name": "portfolio-fixed", "private": true, "scripts": { "build": "vite build" }, "devDependencies": { "vite": "7.0.0" } }

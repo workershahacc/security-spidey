@@ -31,16 +31,16 @@ const DECLARES_ROUTE = ENDPOINT.slice(0, 5);
 const SERVER_ACTIONS = /^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*['"]use server['"]/;
 const GET_ONLY = /\.method\s*!==?\s*['"]GET['"]/;
 
-const SIGNALS = {
+export const SIGNALS = {
   writes:
-    /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+\w+\s+SET\b|\bDELETE\s+FROM\b|(?<!Object)\.(?:insert|upsert|create|createMany|insertOne|insertMany|updateOne|updateMany|deleteOne|deleteMany)\s*\(|\.from\(\s*['"]\w+['"]\s*\)[\s\S]{0,120}?\.(?:update|delete)\s*\(|\b\w*KV\w*\.put\s*\(|\b(?:setDoc|addDoc|updateDoc)\s*\(/i,
+    /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\b|\bUPDATE\s+\w+\s+SET\b|\bDELETE\s+FROM\b|(?<!Object)\.(?:insert|upsert|create|createMany|insertOne|insertMany|updateOne|updateMany|deleteOne|deleteMany)\s*\(|\.from\(\s*['"]\w+['"]\s*\)[\s\S]{0,120}?\.(?:update|delete)\s*\(|\.(?:update|delete)\s*\(\s*\{\s*where\s*:|\b\w*KV\w*\.put\s*\(|\b(?:setDoc|addDoc|updateDoc)\s*\(/i,
   email:
     /api\.resend\.com|api\.sendgrid\.com|api\.postmarkapp\.com|api\.mailgun\.net|api\.brevo\.com|\bresend\.(?:emails|batch)\b|from\s+['"](?:resend|nodemailer|@sendgrid\/mail|postmark|mailgun\.js|@aws-sdk\/client-sesv?2?)['"]|\bsend(?:Mail|Email|_mail|_email)\w*\s*\(|\bsmtplib\b/i,
   botCheck:
     /\bsiteverify\b|\bcheckBotId\s*\(|\bverify(?:Turnstile|Recaptcha|Captcha|HCaptcha)\w*\s*\(|\bverify_(?:turnstile|recaptcha|captcha|hcaptcha)\w*\s*\(|@arcjet\/|\bdetectBot\s*\(/i,
   login:
     /headers\.get\(\s*['"](?:authorization|cf-access-jwt-assertion)['"]\s*\)|headers\.authorization\b|headers(?:\.get\(|\[)\s*['"]authorization['"]|\b(?:getServerSession|getSession|requireAuth|requireAdmin|requireUser|currentUser|currentAdmin|verifyIdToken|getAuth|getUser|jwtVerify)\s*\(|\bjwt\.verify\s*\(|\bawait\s+auth\s*\(\s*\)|\blogin_required\b|\bDepends\(\s*get_current/,
-  signed: /\bverify\w*(?:Token|Signature|Webhook)\w*\s*\(|\bconstructEvent\w*\s*\(|x-hub-signature|stripe-signature|svix-signature/,
+  signed: /\bverify\w*(?:Token|Signature|Webhook)\w*\s*\(|\bconstructEvent\w*\s*\(|\bvalidate(?:Payment\w*|Webhook\w*)\s*\(|\bPGVerifyWebhookSignature\s*\(|webhooks\.unmarshal\s*\(|x-hub-signature|stripe-signature|svix-signature/,
   rateLimit: /rate[\s_-]?limit|\bthrottle/i,
   // Signs that some callers are refused. A name is not proof, so these lower a finding, never remove it.
   // An Origin check or a 403 is left out on purpose: a script sends whatever Origin it likes.
@@ -112,10 +112,10 @@ export function auditGates(root) {
   // Every exported server action is a public POST of its own, so one guarded action cannot cover another.
   const units = candidates.filter((c) => !isHelper(c)).flatMap((c) => {
     const actions = SERVER_ACTIONS.test(c.own) ? [...c.own.matchAll(/^export\s+(?:async\s+function|const)\s+([\w$]+)/gm)].map((m) => m[1]) : [];
-    if (!actions.length) return [{ file: c.name, where: c.name, own: c.own, text: c.text }];
+    if (!actions.length) return [{ file: c.name, where: c.name, own: c.own, text: c.text, files: c.files }];
     return actions.map((action) => {
-      const { text } = reachableText(root, c.path, action);
-      return { file: c.name, action, where: `${c.name}#${action}`, own: text, text };
+      const { text, files } = reachableText(root, c.path, action);
+      return { file: c.name, action, where: `${c.name}#${action}`, own: text, text, files };
     });
   });
 
@@ -170,5 +170,6 @@ export function auditGates(root) {
     findings.push({ tool: 'bot-gate', severity: 'medium', title: 'Express app without Helmet', where: 'package.json', detail: 'Helmet sets the standard security response headers.', fix: 'npm install helmet, then app.use(helmet()) before the routes.', sheet: 'headers' });
   }
 
-  return { findings, endpoints, platforms: found };
+  // units: each public request with the code it reaches, for the other code checks to reuse.
+  return { findings, endpoints, platforms: found, units };
 }

@@ -3,7 +3,7 @@
 import { basename } from 'node:path';
 import { readText, rel, walk } from './files.mjs';
 
-const TEXT = /\.(?:[cm]?[jt]sx?|py|php|rb|go|html?|astro|svelte|vue|liquid|sql|rules|json|jsonc|toml|ya?ml|env\w*|conf|txt|md|example|sample|lock)$|(?:^|\/)(?:Dockerfile|Caddyfile|Procfile|\.env[\w.-]*)$/i;
+const TEXT = /\.(?:[cm]?[jt]sx?|py|php|rb|go|html?|astro|svelte|vue|liquid|ejs|hbs|njk|jinja2?|j2|erb|sql|rules|json|jsonc|toml|ya?ml|env\w*|conf|txt|md|example|sample|lock)$|(?:^|\/)(?:Dockerfile|Caddyfile|Procfile|\.env[\w.-]*)$/i;
 // Tests, build scripts and docs are not what visitors can reach.
 export const NOT_DEPLOYED = /(?:^|\/)(?:test|tests|__tests__|__mocks__|e2e|fixtures|scripts|docs|examples)\/|\.(?:test|spec)\.\w+$|\.d\.[cm]?ts$/;
 export const CODE = /\.(?:[cm]?[jt]sx?|py|php|rb|go|astro|svelte|vue)$/;

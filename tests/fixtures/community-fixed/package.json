@@ -1,0 +1,1 @@
+{ "name": "community-fixed", "private": true, "dependencies": { "express": "5.1.0", "helmet": "8.1.0", "express-rate-limit": "8.0.0", "multer": "2.0.2", "sharp": "0.34.0", "bcrypt": "6.0.0", "ejs": "3.1.10", "react": "19.0.0", "dompurify": "3.3.0", "request-filtering-agent": "3.0.0" } }

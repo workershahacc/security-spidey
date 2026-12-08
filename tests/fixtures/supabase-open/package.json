@@ -1,0 +1,1 @@
+{ "name": "supabase-open", "private": true, "scripts": { "build": "vite build" }, "dependencies": { "@supabase/supabase-js": "2.80.0", "react": "19.0.0" }, "devDependencies": { "vite": "7.0.0" } }

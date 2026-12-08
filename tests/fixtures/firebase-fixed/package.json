@@ -1,0 +1,1 @@
+{ "name": "firebase-fixed", "private": true, "dependencies": { "firebase": "12.0.0" } }

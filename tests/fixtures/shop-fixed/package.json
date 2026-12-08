@@ -1,0 +1,1 @@
+{ "name": "shop-fixed", "private": true, "scripts": { "build": "next build" }, "dependencies": { "next": "16.0.0", "react": "19.0.0", "stripe": "20.0.0", "razorpay": "2.9.6" } }
