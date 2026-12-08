@@ -104,7 +104,7 @@ export function renderMarkdown({ when, checks, findings, endpoints, kinds = [], 
   if (scope) lines.push(`> **Partial check.** ${scope}`, '');
 
   if (kinds.length) {
-    lines.push(`**What this looks like:** ${kinds.map((k) => `${k.label} (${k.evidence.join('; ')})`).join('; ')}. If that is wrong, run again with \`--kind\`.`, '');
+    lines.push(`**What this looks like:** ${kinds.map((k) => `${k.label} [\`${k.kind}\`] (${k.evidence.join('; ')})`).join('; ')}. If that is wrong, run again with \`--kind\`.`, '');
   } else {
     lines.push('**What this looks like:** no particular kind of site was recognised. Run again with `--kind` (for example `--kind shop,community`) so the guidance fits.', '');
   }
