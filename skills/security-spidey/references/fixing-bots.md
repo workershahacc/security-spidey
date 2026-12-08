@@ -75,6 +75,8 @@ It only covers your own domain, not a `*.pages.dev` or `*.workers.dev` address, 
 
 ## After the fix
 
+- Close the old copies. Cloudflare Pages, Vercel and similar hosts keep earlier deployments online at their own addresses, still running the unfixed code with the settings they were built with. Require sign-in on those addresses (Cloudflare Pages: Settings → General → Enable access policy; Vercel: Deployment Protection) or delete the old deployments. A check enforced in the database holds for every copy.
+- After deploying a function, call it. A successful upload does not show that it starts, and an import with no version can break the next deploy.
 - Look at what already got in. Delete junk only with the owner's approval, after a backup.
 - Check the email provider's logs for what was sent, and its bounce and complaint rates.
 - Watch signups for a few days. Turnstile stops scripted posts, not a person or a paid solving service filling the form.
