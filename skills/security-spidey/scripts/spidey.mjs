@@ -10,7 +10,7 @@ import { detectKinds, indexProject, KINDS, platformChecklist } from './lib/proje
 import { countBySeverity, writeReport } from './lib/report.mjs';
 import { isLocalHost, runBetterleaks, runSemgrep, runTrivy, runZap, runZizmor, toolStatus } from './lib/scanners.mjs';
 import { BY_HAND, installTool, PINNED, TOOLS_DIR, uninstallTools } from './lib/tools.mjs';
-import { checkDns, checkSite } from './lib/web.mjs';
+import { checkDns, checkSite, PLATFORM_HOST } from './lib/web.mjs';
 
 const USAGE = `Usage: node spidey.mjs [project folder ...] [https://site-you-own ...] [options]
 
@@ -173,7 +173,12 @@ for (const url of urls) {
   }
   if (!values.probe) manual.add(`Files nothing links to on ${url} (.env, .git, backups), and whether other websites can read it as a signed-in visitor: not probed. Run again with --probe if the site is yours.`);
   try {
-    record('email and DNS', url, isLocalHost(url) ? { status: 'ran', note: 'local address, nothing to look up', findings: [] } : { status: 'ran', note: '', findings: await checkDns(url) });
+    const host = new URL(url).hostname;
+    if (isLocalHost(url)) record('email and DNS', url, { status: 'ran', note: 'local address, nothing to look up', findings: [] });
+    else if (PLATFORM_HOST.test(host)) {
+      record('email and DNS', url, { status: 'ran', note: 'hosting platform address; its DNS belongs to the platform', findings: [] });
+      manual.add(`Email records (SPF, DMARC, DKIM) for the domain your email is sent from: ${host} belongs to a hosting platform, so run again with your own domain's address if you have one.`);
+    } else record('email and DNS', url, { status: 'ran', note: '', findings: await checkDns(url) });
   } catch (err) {
     record('email and DNS', url, { status: 'failed', note: err.message, findings: [] });
   }

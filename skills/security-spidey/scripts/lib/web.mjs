@@ -299,6 +299,10 @@ export async function checkSite(url, { fetchImpl = fetch, probe = false, delayMs
 const TAKEOVER_PRONE = /\.(?:github\.io|herokuapp\.com|herokudns\.com|azurewebsites\.net|cloudapp\.net|cloudapp\.azure\.com|trafficmanager\.net|blob\.core\.windows\.net|azureedge\.net|elasticbeanstalk\.com|s3\.amazonaws\.com|s3-website[.-][\w.-]+\.amazonaws\.com|cloudfront\.net|surge\.sh|bitbucket\.io|ghost\.io|pantheonsite\.io|readthedocs\.io|netlify\.app|vercel\.app|fly\.dev|onrender\.com|webflow\.io|myshopify\.com|wordpress\.com|wpengine\.com|helpscoutdocs\.com|zendesk\.com|freshdesk\.com|statuspage\.io|uservoice\.com|unbouncepages\.com|tumblr\.com|strikinglydns\.com|wixdns\.net)\.?$/i;
 const SIBLINGS = ['www', 'app', 'api', 'blog', 'docs', 'shop', 'store', 'status', 'help', 'support', 'mail', 'staging', 'dev', 'beta', 'admin', 'cdn'];
 const DKIM_SELECTORS = ['google', 'selector1', 'selector2', 'default', 'k1', 'k2', 's1', 's2', 'mail', 'dkim', 'resend', 'mandrill', 'smtp', 'zoho'];
+/** Addresses on a hosting platform. The platform owns their DNS, so its owner cannot add email records there. */
+export const PLATFORM_HOST = /\.(?:vercel\.app|netlify\.app|pages\.dev|workers\.dev|github\.io|gitlab\.io|onrender\.com|fly\.dev|herokuapp\.com|web\.app|firebaseapp\.com|supabase\.co|railway\.app|azurewebsites\.net|azurestaticapps\.net|replit\.app|repl\.co|lovable\.app|glitch\.me|surge\.sh|wixsite\.com|webflow\.io|framer\.website|framer\.app|carrd\.co|myshopify\.com|wordpress\.com|blogspot\.com|deno\.dev|amplifyapp\.com|cloudfront\.net|appspot\.com|run\.app)$/i;
+// Two-label public suffixes (co.uk, co.in, com.au): the walk up a name stops before them.
+const TWO_LABEL_SUFFIX = /^(?:co|com|net|org|ac|gov|edu|ltd|plc|gen|firm|ind)\.[a-z]{2}$/i;
 const NOT_FOUND = new Set(['ENOTFOUND', 'ENODATA', 'NXDOMAIN', 'ENONAME']);
 
 const dnsFinding = (severity, title, where, impact, fix, extra = {}) => ({ tool: 'dns', severity, title, where, impact, detail: impact, fix, confidence: 'seen', sheet: 'email', ...extra });
@@ -309,7 +313,8 @@ const EMAIL_GUIDE = 'https://www.m3aawg.org/sites/default/files/m3aawg-email-aut
  * the domain, and names under it that point at a hosting service where nothing exists any more.
  */
 export async function checkDns(url, { resolver = dns } = {}) {
-  const domain = new URL(url).hostname.replace(/^www\./, '');
+  const host = new URL(url).hostname;
+  if (PLATFORM_HOST.test(host)) return [];
   const ask = async (method, name) => {
     try {
       return await resolver[method](name);
@@ -319,10 +324,33 @@ export async function checkDns(url, { resolver = dns } = {}) {
     }
   };
   const findings = [];
-  const txt = (await ask('resolveTxt', domain)).map((chunks) => chunks.join(''));
-  const mx = await ask('resolveMx', domain);
+  // app.example.com usually sends mail as example.com: use the first name up the chain that has
+  // mail records, or the shortest one when none has any.
+  const labels = host.replace(/^www\./, '').split('.');
+  const candidates = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.')).filter((name) => name.includes('.') && !TWO_LABEL_SUFFIX.test(name));
+  let domain = candidates.at(-1) ?? host;
+  let txt = [];
+  let mx = [];
+  for (const name of candidates) {
+    const records = (await ask('resolveTxt', name)).map((chunks) => chunks.join(''));
+    const exchanges = await ask('resolveMx', name);
+    if (exchanges.length || records.some((r) => /^v=spf1(\s|$)/i.test(r))) {
+      [domain, txt, mx] = [name, records, exchanges];
+      break;
+    }
+    if (name === domain) [txt, mx] = [records, exchanges];
+  }
   const spf = txt.filter((r) => /^v=spf1(\s|$)/i.test(r));
-  const dmarc = (await ask('resolveTxt', `_dmarc.${domain}`)).map((c) => c.join('')).find((r) => /^v=DMARC1/i.test(r));
+  // Receivers fall back to the parent domain's DMARC record, so look there too.
+  let dmarc;
+  let dmarcAt = domain;
+  for (const name of candidates.slice(candidates.indexOf(domain))) {
+    dmarc = (await ask('resolveTxt', `_dmarc.${name}`)).map((c) => c.join('')).find((r) => /^v=DMARC1/i.test(r));
+    if (dmarc) {
+      dmarcAt = name;
+      break;
+    }
+  }
   // "v=spf1 -all" is how a domain says it sends no email at all.
   const sends = mx.length > 0 || spf.some((r) => !/^v=spf1\s+-all\s*$/i.test(r));
   const guide = { guide: EMAIL_GUIDE };
@@ -339,7 +367,7 @@ export async function checkDns(url, { resolver = dns } = {}) {
   if (!dmarc) {
     findings.push(dnsFinding(sends ? 'medium' : 'low', 'No DMARC record', `_dmarc.${domain} (DNS TXT)`, 'Receivers are not told what to do with email that fails SPF or DKIM, so fakes are often delivered.', 'Add TXT _dmarc with v=DMARC1; p=quarantine (p=reject once reports look clean) and a rua= address for reports.', guide));
   } else if (/;\s*p\s*=\s*none/i.test(dmarc)) {
-    findings.push(dnsFinding('low', 'DMARC only watches, it does not stop fakes', `_dmarc.${domain} (DNS TXT)`, 'With p=none, email that fails the checks is still delivered.', 'Move to p=quarantine, then p=reject, once the reports show your own mail passes.', guide));
+    findings.push(dnsFinding('low', 'DMARC only watches, it does not stop fakes', `_dmarc.${dmarcAt} (DNS TXT)`, 'With p=none, email that fails the checks is still delivered.', 'Move to p=quarantine, then p=reject, once the reports show your own mail passes.', guide));
   }
   if (sends) {
     let dkim = false;
@@ -350,7 +378,8 @@ export async function checkDns(url, { resolver = dns } = {}) {
     if (!dkim) findings.push(dnsFinding('info', 'No DKIM key found under the common names', `${domain} (DNS TXT)`, 'DKIM proves an email really came from you. It may be set up under a name this check does not try.', "Look up your mail provider's DKIM setup and confirm a selector._domainkey record exists.", guide));
   }
 
-  for (const name of [...new Set([new URL(url).hostname, domain, ...SIBLINGS.map((s) => `${s}.${domain}`)])]) {
+  const apex = candidates.at(-1) ?? host;
+  for (const name of [...new Set([host, domain, apex, ...SIBLINGS.map((s) => `${s}.${apex}`)])]) {
     const [target] = await ask('resolveCname', name);
     if (!target || !TAKEOVER_PRONE.test(target)) continue;
     const answers = [...await ask('resolve4', target), ...await ask('resolve6', target)];

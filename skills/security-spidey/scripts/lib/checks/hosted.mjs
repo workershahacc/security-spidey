@@ -53,10 +53,19 @@ function supabaseSql(files, add) {
       const name = vals[cols.indexOf('name')] ?? vals[cols.indexOf('id')] ?? '';
       if (/^true$/i.test(vals[cols.indexOf('public')] ?? '')) add({ severity: 'medium', title: 'Public storage bucket', where: `${file.name}: ${name.replace(/'/g, '')}`, impact: 'Anyone with a file\'s address can download it, for ever. Fine for avatars you meant to show; not for documents, IDs or private photos.', fix: 'Make the bucket private and hand out signed URLs that expire.', sheet: 'uploads' });
     }
+    // SQL text glued together from pieces ('...' || arg, or format() with %s) is open to injection;
+    // format() with %I / %L quotes its arguments, so concatenation inside those arguments is safe.
+    const LITERAL = String.raw`'(?:[^']|'')*'`;
+    const glued = new RegExp(String.raw`^\s*(?:${LITERAL}\s*\|\||\w+\s*\|\||format\s*\(\s*'(?:[^']|'')*%s)`, 'i');
+    const buildsSql = (body) => [...body.matchAll(/\bexecute\s+([^;]+)/gi)].some(([, sql]) => {
+      if (glued.test(sql)) return true;
+      const variable = sql.match(/^\s*(\w+)\s*(?:using\b|$)/i)?.[1];
+      return Boolean(variable) && [...body.matchAll(new RegExp(String.raw`\b${variable}\s*:=\s*([^;]+)`, 'gi'))].some(([, value]) => glued.test(value));
+    });
     for (const m of text.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\.)?"?(\w+)"?\s*\(([^)]*)\)([^$]*)(\$\w*\$)([\s\S]*?)\4([^;]*);/gi)) {
       const [, fn, args, head, , body, tail] = m;
       if (!/security\s+definer/i.test(head + tail)) continue;
-      if (args.trim() && /\bexecute\s+(?!format\s*\(\s*'[^']*'\s*(?:,\s*[^)]*)?\)\s*using)/i.test(body) && /\bexecute\b[^;]*(?:\|\||format\s*\([^)]*%s)/i.test(body)) {
+      if (args.trim() && buildsSql(body)) {
         add({ severity: 'high', title: 'Database function runs SQL built from its arguments', where: `${file.name}: ${fn}`, impact: 'If visitors can call it, they can make it run any SQL with full rights (Supabase lints 0031 and 0032).', fix: 'Use format() with %I / %L and EXECUTE ... USING, or drop the dynamic SQL; revoke execute from anon.', sheet: 'injection' });
       }
       if (!/set\s+search_path/i.test(head + tail)) {

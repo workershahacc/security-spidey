@@ -183,3 +183,52 @@ test('a name pointing at a hosting account that no longer exists is a takeover r
 test('a DNS lookup that fails is reported as a failure, not as a clean result', async () => {
   await assert.rejects(checkDns('https://a.example/', { resolver: resolver({}, { fail: 'a.example' }) }), /DNS lookup of a\.example failed/);
 });
+
+test('probes: a site archive and a wp-config copy, and an Origin echoed without cookies', async () => {
+  const site = mockSite({
+    '/': (init) => new Response('ok', { headers: { ...GOOD_HEADERS, ...(init.headers.origin ? { 'access-control-allow-origin': init.headers.origin } : {}) } }),
+    '/site.zip': () => new Response(Buffer.from([0x50, 0x4b, 3, 4, 20, 0, 0, 0])),
+    '/wp-config.php~': () => new Response(`<?php define('DB_PASSWORD', '${SECRET_MARKER}');`),
+  });
+  const findings = await checkSite('https://a.example', { fetchImpl: site.fetchImpl, delayMs: 0, probe: true });
+  assert.deepEqual(findings.filter((f) => f.tool === 'site' && f.severity !== 'info').map((f) => `${f.severity}: ${f.title} @ ${f.where}`).sort(), [
+    'critical: A copy of wp-config.php can be read @ https://a.example/wp-config.php~',
+    'high: An archive of the site can be downloaded @ https://a.example/site.zip',
+    'low: Site copies any Origin back as allowed @ https://a.example',
+  ]);
+  assert.ok(!JSON.stringify(findings).includes(SECRET_MARKER));
+});
+
+test('an expired security.txt', async () => {
+  const site = mockSite({ '/': html('<p>hi</p>'), '/.well-known/security.txt': () => new Response('Contact: mailto:s@a.example\nExpires: 2020-01-01T00:00:00Z\n') });
+  const titles = (await checkSite('https://a.example', { fetchImpl: site.fetchImpl, delayMs: 0 })).filter((f) => f.tool === 'site').map((f) => `${f.severity}: ${f.title}`);
+  assert.deepEqual(titles, ['low: security.txt has expired']);
+});
+
+test('email records: a domain with no mail at all, and two SPF records', async () => {
+  assert.deepEqual(await dnsTitles({}), [
+    'low: Domain that sends no email is not locked against fakes @ a.example (DNS TXT)',
+    'low: No DMARC record @ _dmarc.a.example (DNS TXT)',
+  ]);
+  assert.deepEqual(await dnsTitles({
+    'a.example': { txt: [['v=spf1 include:a.example ~all'], ['v=spf1 include:b.example ~all']], mx: [{ exchange: 'm', priority: 1 }] },
+    '_dmarc.a.example': { txt: [['v=DMARC1; p=reject']] },
+    'k1._domainkey.a.example': { txt: [['v=DKIM1; p=MIIB']] },
+  }), ['medium: Two SPF records cancel each other out @ a.example (DNS TXT)']);
+});
+
+test('a sub-domain is judged by the domain that sends its mail, and DMARC falls back to the parent', async () => {
+  const zone = {
+    'example.co.in': { txt: [['v=spf1 include:_spf.google.com ~all']], mx: [{ exchange: 'm', priority: 1 }] },
+    '_dmarc.example.co.in': { txt: [['v=DMARC1; p=reject']] },
+    'google._domainkey.example.co.in': { txt: [['v=DKIM1; p=MIIB']] },
+  };
+  assert.deepEqual(await dnsTitles(zone, 'https://app.example.co.in/'), []);
+  assert.deepEqual(await dnsTitles({ ...zone, 'app.example.co.in': { mx: [{ exchange: 'm2', priority: 1 }] } }, 'https://app.example.co.in/'),
+    ['medium: No SPF record: others can send email as your domain @ app.example.co.in (DNS TXT)', 'info: No DKIM key found under the common names @ app.example.co.in (DNS TXT)']);
+});
+
+test('an address on a hosting platform gets no email-record findings: its owner cannot add DNS records there', async () => {
+  assert.deepEqual(await dnsTitles({}, 'https://my-app.vercel.app/'), []);
+  assert.deepEqual(await dnsTitles({}, 'https://shop.pages.dev/'), []);
+});

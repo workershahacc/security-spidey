@@ -50,9 +50,9 @@ Check what goes in the message too. A name or note typed into a public form shou
 A call that says "email someone about this record" must send once, whether or not the caller is signed in. Claim it in one statement before sending, and send only if a row came back:
 
 ```sql
-insert into sent_notices (booking_id, kind) values ($1, $2)
+insert into sent_notices (record_id, kind) values ($1, $2)
 on conflict do nothing
-returning booking_id;
+returning record_id;
 ```
 
 - Keep the marker where whoever can trigger the message cannot edit it, such as a table only the server can touch. A `notified_at` column on a row its owner may update can simply be cleared.

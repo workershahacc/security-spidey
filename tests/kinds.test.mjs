@@ -113,23 +113,33 @@ for (const [name, { kind, code }] of Object.entries(PLANTED)) {
   });
 }
 
-test('the same findings come out of a project saved with Windows line endings', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'spidey-crlf-'));
-  try {
-    cpSync(fixture('shop-open'), dir, { recursive: true });
-    const convert = (d) => {
-      for (const entry of readdirSync(d)) {
-        const path = join(d, entry);
-        if (statSync(path).isDirectory()) convert(path);
-        else writeFileSync(path, readFileSync(path, 'utf8').replace(/\r?\n/g, '\r\n'));
-      }
-    };
-    convert(dir);
-    assert.deepEqual(lines(run(dir).code.findings), PLANTED['shop-open'].code);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+// A Windows checkout gives every fixture CRLF line endings: the results must not change.
+function copyWithEndings(name, eol) {
+  const dir = mkdtempSync(join(tmpdir(), 'spidey-eol-'));
+  cpSync(fixture(name), dir, { recursive: true });
+  const convert = (d) => {
+    for (const entry of readdirSync(d)) {
+      const path = join(d, entry);
+      if (statSync(path).isDirectory()) convert(path);
+      else writeFileSync(path, readFileSync(path, 'utf8').replace(/\r?\n/g, eol));
+    }
+  };
+  convert(dir);
+  return dir;
+}
+for (const name of Object.keys(PLANTED).flatMap((n) => [n, n.replace('-open', '-fixed')])) {
+  test(`${name}: the same findings with Windows line endings`, () => {
+    const unix = copyWithEndings(name, '\n');
+    const windows = copyWithEndings(name, '\r\n');
+    try {
+      const all = (r) => lines([...r.gates.findings, ...r.code.findings]);
+      assert.deepEqual(all(run(windows)), all(run(unix)));
+    } finally {
+      rmSync(unix, { recursive: true, force: true });
+      rmSync(windows, { recursive: true, force: true });
+    }
+  });
+}
 
 // Realistic key shapes are built here rather than committed, so the repository never holds one.
 test('a live key or service_role key in browser code is found, and its value never copied', () => {

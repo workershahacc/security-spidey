@@ -1,6 +1,6 @@
 # Sources
 
-Every project below was looked up with `gh api repos/<owner>/<name>` on 9 December 2026: whether it exists, whether it is archived, its last push and the licence GitHub reports. Where GitHub reports NOASSERTION, the licence file was read where noted. 117 repositories were assessed: 24 adopted, 63 linked, 2 used for ideas only, 28 rejected.
+Every project below was looked up with `gh api repos/<owner>/<name>` on 9 December 2026: whether it exists, whether it is archived, its last push and the licence GitHub reports. Where GitHub reports NOASSERTION, the licence file was read where noted. 117 repositories were assessed: 20 adopted, 65 linked, 2 used for ideas only, 30 rejected.
 
 - **adopt**: run by security-spidey, or recommended to users as the default for a fix.
 - **link**: pointed to from a guide or a finding, not run.
@@ -22,7 +22,7 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [apostrophecms/apostrophe](https://github.com/apostrophecms/apostrophe) | no | 2026-12-08 | package MIT (repo root null) | adopt (recommend) | npm `sanitize-html` v2.18.2 now lives here. |
 | [apostrophecms/sanitize-html](https://github.com/apostrophecms/sanitize-html) | yes | 2026-02-26 | MIT | link to new path | README says it moved to the monorepo. |
 | [aquasecurity/kube-bench](https://github.com/aquasecurity/kube-bench) | no | 2026-11-30 | Apache-2.0 | reject (out of scope) | Kubernetes CIS checks that run as a job inside the cluster. The README points to Trivy for the same scanning. |
-| [aquasecurity/trivy](https://github.com/aquasecurity/trivy) | no | 2026-12-08 | Apache-2.0 | adopt, with caution | Critical advisory GHSA-69fq-xp46-6x23: malicious v0.69.4 binaries (19 Mar 2026), 76 of 77 hijacked trivy-action tags, setup-trivy tags, and malicious Docker Hub images v0.69.5 and v0.69.6. Pin an exact version, verify sigstore, never use `latest`. Later advisories: path traversal via a crafted DB (high, Jun 2026), plugin manager path traversal (Jun 2026) |
+| [aquasecurity/trivy](https://github.com/aquasecurity/trivy) | no | 2026-12-08 | Apache-2.0 | adopt (optional, v0.77.0 pinned) | Dependencies, secrets and misconfiguration. Release 0.69.4 was compromised in March 2026 (GHSA-69fq-xp46-6x23), so downloads are pinned by SHA-256, and it runs without telemetry, update checks or settings read from the scanned project. |
 | [arcjet/arcjet-js](https://github.com/arcjet/arcjet-js) | no | 2026-12-04 | Apache-2.0 | link | Bot protection, rate limits, prompt-injection detection. |
 | [azu/request-filtering-agent](https://github.com/azu/request-filtering-agent) | no | 2026-12-07 | MIT | link | http(s).Agent that blocks private and reserved IPs (SSRF). 28 stars. |
 | [Bearer/bearer](https://github.com/Bearer/bearer) | no | 2026-12-07 | NOASSERTION; LICENSE.txt is Elastic License 2.0 | reject | Not OSI-licensed; no Windows binary |
@@ -56,7 +56,7 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [firebase/quickstart-testing](https://github.com/firebase/quickstart-testing) | no | 2026-12-08 | Apache-2.0 | link | Samples for rules tests. |
 | [GenAI-Security-Project/GenAI-LLM-Top10](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10) | no | 2026-08-27 | null (old repo README says CC BY-SA 4.0) | link | Source of the LLM Top 10 2026 list used in docs/coverage.md. |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | no | 2026-11-25 | MIT | link | Secret scanning. |
-| [google/osv-scanner](https://github.com/google/osv-scanner) | no | 2026-12-08 | Apache-2.0 | adopt | Lockfile-based dependency scanning; single binary per OS; clear privacy section; exit code 1 means vulnerabilities found |
+| [google/osv-scanner](https://github.com/google/osv-scanner) | no | 2026-12-08 | Apache-2.0 | link | A good dependency scanner, but it duplicates what Trivy already does here. Named as the alternative. |
 | [guardrails-ai/guardrails](https://github.com/guardrails-ai/guardrails) | no | 2026-12-08 | Apache-2.0 | link | Runtime guardrails. |
 | [helmetjs/helmet](https://github.com/helmetjs/helmet) | no | 2026-12-08 | MIT | adopt (recommend) | Security headers for Express. |
 | [Instamojo/instamojo-php](https://github.com/Instamojo/instamojo-php) | no | 2021-06-11 | MIT | reject | Stale. |
@@ -64,7 +64,7 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [jtesta/ssh-audit](https://github.com/jtesta/ssh-audit) | no | 2026-12-05 | MIT | adopt (server guide) | Audits an SSH server configuration over the network, so it can run from a laptop against a rented server. |
 | [juice-shop/juice-shop](https://github.com/juice-shop/juice-shop) | no | 2026-12-08 | MIT | adopt (practice target) | Deliberately vulnerable shop used for the practice run in docs/coverage.md. v20.5.0, run on localhost only. |
 | [JulindM/firestore-rules-lsp](https://github.com/JulindM/firestore-rules-lsp) | no | 2026-08-24 | none | reject | Language server, no licence. |
-| [lirantal/lockfile-lint](https://github.com/lirantal/lockfile-lint) | no | 2026-11-25 | Apache-2.0 | adopt (optional) | Checks lockfile hosts and HTTPS (`--allowed-hosts npm --validate-https`); runs on Node with no binary needed |
+| [lirantal/lockfile-lint](https://github.com/lirantal/lockfile-lint) | no | 2026-11-25 | Apache-2.0 | link | Checks that a lockfile only fetches from expected hosts over HTTPS. Named in the supply-chain advice. |
 | [lissy93/web-check](https://github.com/lissy93/web-check) | no | 2026-12-02 | MIT | reject | A large web app that probes ports and calls many third-party services. |
 | [lmsqueezy/lemonsqueezy.js](https://github.com/lmsqueezy/lemonsqueezy.js) | no | 2024-11-05 | MIT | link | Official SDK, but no push in about two years. |
 | [lovell/sharp](https://github.com/lovell/sharp) | no | 2026-12-07 | Apache-2.0 | adopt (recommend) | Strips metadata by default (see sharp note at the end). |
@@ -76,9 +76,9 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [newren/git-filter-repo](https://github.com/newren/git-filter-repo) | no | 2026-12-05 | NOASSERTION in the API; `COPYING` says most files are MIT (also usable under git's GPL licences), with exceptions such as the test harness | adopt (leaked-key flow) | GitHub's docs require ≥2.47 for `--sensitive-data-removal`. Latest release v2.47.0 (2024-12-04). It is one Python file and needs python3 ≥ 3.6. |
 | [NVIDIA/garak](https://github.com/NVIDIA/garak) | no | 2026-12-07 | Apache-2.0 | link | LLM vulnerability scanner. Probes a live model, so out of scope for static tracing. |
 | [NVIDIA/NeMo-Guardrails](https://github.com/NVIDIA/NeMo-Guardrails) | no | 2026-12-08 | NOASSERTION | link | Runtime guardrails library. Licence not read. |
-| [opengrep/opengrep](https://github.com/opengrep/opengrep) | no | 2026-12-07 | LGPL-2.1 | adopt, conditional on rule source | Fork of Semgrep v1.100.0 with cross-file taint and native Windows binary. Rule source is unresolved: opengrep/opengrep-rules is archived ("intended for research, testing & benchmarking"), and opengrep/skills examples use `--config p/default`, i.e. Semgrep's registry and its rules licence |
+| [opengrep/opengrep](https://github.com/opengrep/opengrep) | no | 2026-12-07 | LGPL-2.1 | link | Native binaries, but its own rules repository is archived, so it has no rule source of its own. |
 | [oshp/oshp-validator](https://github.com/oshp/oshp-validator) | yes | 2026-01-25 | GPL-3.0 | reject | Archived. |
-| [ossf/scorecard](https://github.com/ossf/scorecard) | no | 2026-12-08 | Apache-2.0 | link | README says "you must authenticate" (GITHUB_AUTH_TOKEN etc.) to avoid API rate limits. A `--local` flag exists: "local folder to check (runs only file-based checks; repository host checks… are skipped)" [src options/flags.go] |
+| [ossf/scorecard](https://github.com/ossf/scorecard) | no | 2026-12-08 | Apache-2.0 | reject | Needs a GitHub token, says it does not support Windows, and grades the remote repository rather than the project folder. |
 | [owasp-modsecurity/ModSecurity](https://github.com/owasp-modsecurity/ModSecurity) | no | 2026-12-07 | Apache-2.0 | link (with caveat) | This repo is libmodsecurity v3, which needs a separate connector. The README says v2 for Apache is still maintained on the `v2/master` branch. Too heavy for beginners. |
 | [OWASP/API-Security](https://github.com/OWASP/API-Security) | no | 2026-09-22 | NOASSERTION (README says CC BY-SA 4.0) | link | `editions/` holds only 2019 and 2023, on both master and develop |
 | [OWASP/ASVS](https://github.com/OWASP/ASVS) | no | 2026-12-08 | CC-BY-SA-4.0 | link | 5.0.0 is latest stable (May 2025); the next target is 5.0.1 |
@@ -104,7 +104,7 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [PyCQA/bandit](https://github.com/PyCQA/bandit) | no | 2026-12-08 | Apache-2.0 | link (Python projects) | Python-only SAST; pip only |
 | [pypa/pip-audit](https://github.com/pypa/pip-audit) | no | 2026-12-01 | Apache-2.0 | link | README security model: "If you wouldn't `pip install` it, you should not `pip audit` it" (it resolves dependencies). osv-scanner covers Python lockfiles without this risk |
 | [razorpay/razorpay-node](https://github.com/razorpay/razorpay-node) | no | 2026-08-28 | MIT | link (identifier source) | `lib/utils/razorpay-utils.js` exports `validateWebhookSignature` and `validatePaymentVerification`. |
-| [RetireJS/retire.js](https://github.com/RetireJS/retire.js) | no | 2026-12-08 | Apache-2.0 | adopt (optional) | Finds vulnerable vendored front-end JS such as copied jquery.min.js, which npm audit misses |
+| [RetireJS/retire.js](https://github.com/RetireJS/retire.js) | no | 2026-12-08 | Apache-2.0 | link | Finds old front-end libraries; Trivy covers dependencies in package files here. |
 | [rtyley/bfg-repo-cleaner](https://github.com/rtyley/bfg-repo-cleaner) | no | 2025-01-19 | GPL-3.0 | reject (mention only) | GitHub's current page on removing sensitive data does not mention BFG and uses only git-filter-repo. |
 | [securitytxt/security-txt](https://github.com/securitytxt/security-txt) | no | 2026-11-09 | NOASSERTION in the API; `LICENSE` only points to IETF IPR terms for RFC 9116 | link | The project repo for the RFC 9116 standard. It points to the RFC and the IANA registry of security.txt fields. |
 | [securitytxt/securitytxt.org](https://github.com/securitytxt/securitytxt.org) | no | 2026-09-07 | MIT | link (generator) | A static website. The repo includes a form-based generator (`js/genform.js`, `genform`), so securitytxt.org can be linked as the generator. |
@@ -123,13 +123,13 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [testssl/testssl.sh](https://github.com/testssl/testssl.sh) | no | 2026-12-08 | GPL-2.0 | link (server guide) | Bash only, and hosted platforms manage TLS for you. Useful on a server you run. |
 | [tiagozip/cap](https://github.com/tiagozip/cap) | no | 2026-12-06 | NOASSERTION on GitHub; LICENSE file and README both say Apache-2.0 | adopt (recommend) | Self-hosted proof-of-work CAPTCHA, no dependencies by default. |
 | [trailofbits/skills](https://github.com/trailofbits/skills) | no | 2026-12-02 | CC-BY-SA-4.0 | link only | CC-BY-SA is share-alike, so do not copy text into an MIT repo. Relevant plugins: insecure-defaults, supply-chain-risk-auditor, fp-check, agentic-actions-auditor, static-analysis (SARIF parsing), sharp-edges |
-| [trufflesecurity/trufflehog](https://github.com/trufflesecurity/trufflehog) | no | 2026-12-08 | AGPL-3.0 | link only | AGPL, so never bundle. |
+| [trufflesecurity/trufflehog](https://github.com/trufflesecurity/trufflehog) | no | 2026-12-08 | AGPL-3.0 | reject | AGPL-3.0, and it checks found secrets against live provider APIs by default. |
 | [upstash/ratelimit-js](https://github.com/upstash/ratelimit-js) | no | 2026-11-30 | MIT | adopt (recommend) | Rate limiting for serverless runtimes. |
 | [wpscanteam/wpscan](https://github.com/wpscanteam/wpscan) | no | 2026-12-07 | WPScan Public Source License | reject | Active scanning, needs Ruby, and its own licence is not free for commercial use. |
 | [y-mehta/ssrf-req-filter](https://github.com/y-mehta/ssrf-req-filter) | no | 2026-08-04 | MIT | link | Blocks requests to local and private IPs. 22 stars. |
 | [Yelp/detect-secrets](https://github.com/Yelp/detect-secrets) | no | 2026-04-02 | Apache-2.0 | reject | Python-only; last release 2024; by design "avoids … digging through all git history" |
 | [zaproxy/zaproxy](https://github.com/zaproxy/zaproxy) | no | 2026-12-07 | Apache-2.0 | adopt (optional) | Passive scan of a live site with form submission switched off; active scan for local addresses only. |
-| [zizmorcore/zizmor](https://github.com/zizmorcore/zizmor) | no | 2026-12-08 | MIT | adopt | Audits local `.github/workflows` without network; directly relevant given the trivy-action tag hijack |
+| [zizmorcore/zizmor](https://github.com/zizmorcore/zizmor) | no | 2026-12-08 | MIT | adopt (optional, v1.33.1 pinned) | Audits GitHub Actions workflows. Run offline, with no token and no config from the scanned project. |
 
 ## Documents
 
