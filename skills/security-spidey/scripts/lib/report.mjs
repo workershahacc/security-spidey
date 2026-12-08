@@ -136,7 +136,7 @@ export function renderMarkdown({ when, checks, findings, endpoints, kinds = [], 
     if (f.detail && f.detail !== impactOf(f)) lines.push('', f.detail);
     lines.push('', `**How sure:** ${SURE[f.confidence ?? 'pattern']}`);
     if (f.fix) lines.push('', `**Fix:** ${f.fix}`);
-    lines.push('', `**Confirm the fix:** ${f.verify ?? DEFAULT_VERIFY}`, '', `[OWASP guidance](${sheetUrl(f.sheet)})`, '');
+    lines.push('', `**Confirm the fix:** ${f.verify ?? DEFAULT_VERIFY}`, '', (f.guide ? `[Guidance](${f.guide})` : `[OWASP guidance](${sheetUrl(f.sheet)})`), '');
   }
 
   lines.push('## Not checked', '', 'Nothing below was looked at by this run. Check these yourself or ask Claude to trace them.', '');

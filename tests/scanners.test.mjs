@@ -62,9 +62,9 @@ test('missing headers are reported and a complete set is quiet', () => {
 
 test('the live check only ever sends GET', async () => {
   const methods = [];
-  await checkSite('https://a.example', async (url, init) => {
+  await checkSite('https://a.example', { delayMs: 0, fetchImpl: async (url, init) => {
     methods.push(init.method);
     return url.startsWith('http:') ? new Response(null, { status: 301, headers: { location: 'https://a.example/' } }) : new Response('<form method="post"></form>');
-  });
-  assert.deepEqual(methods, ['GET', 'GET']);
+  } });
+  assert.deepEqual(methods, ['GET', 'GET', 'GET']);
 });

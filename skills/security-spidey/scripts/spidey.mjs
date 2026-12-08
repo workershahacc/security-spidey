@@ -7,8 +7,8 @@ import { auditCode } from './lib/code.mjs';
 import { auditGates } from './lib/gates.mjs';
 import { detectKinds, indexProject, KINDS, platformChecklist } from './lib/project.mjs';
 import { countBySeverity, writeReport } from './lib/report.mjs';
-import { runSemgrep, runTrivy, runZap, toolStatus } from './lib/scanners.mjs';
-import { checkSite } from './lib/web.mjs';
+import { isLocalHost, runSemgrep, runTrivy, runZap, toolStatus } from './lib/scanners.mjs';
+import { checkDns, checkSite } from './lib/web.mjs';
 
 const USAGE = `Usage: node spidey.mjs [project folder ...] [https://site-you-own ...] [options]
 
@@ -18,6 +18,8 @@ With no target, the current folder is scanned. Only scan code and sites you own.
   --no-semgrep   skip code pattern scan
   --no-zap       skip the ZAP scan of live sites
   --active       ZAP active scan; local addresses only (localhost, 127.0.0.1, *.test)
+  --probe        also ask a live site for files nothing links to (.env, .git, backups)
+                 and send a made-up Origin; only for a site that is yours
   --kind <list>  what the project is, when the guess is wrong: ${Object.keys(KINDS).join(', ')}
   --out <dir>    where to write the report (default: <first project>/.security-spidey)
   doctor         show which tools are installed
@@ -31,6 +33,7 @@ const { values, positionals } = parseArgs({
     'no-semgrep': { type: 'boolean' },
     'no-zap': { type: 'boolean' },
     active: { type: 'boolean' },
+    probe: { type: 'boolean' },
     kind: { type: 'string' },
     out: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
@@ -99,9 +102,15 @@ for (const folder of folders) {
 for (const url of urls) {
   console.log(`\nSite ${url}`);
   try {
-    record('headers', url, { status: 'ran', note: '', findings: await checkSite(url) });
+    record('site checks', url, { status: 'ran', note: values.probe ? 'with probes' : '', findings: await checkSite(url, { probe: values.probe }) });
   } catch (err) {
-    record('headers', url, { status: 'failed', note: err.message, findings: [] });
+    record('site checks', url, { status: 'failed', note: err.message, findings: [] });
+  }
+  if (!values.probe) manual.add(`Files nothing links to on ${url} (.env, .git, backups), and whether other websites can read it as a signed-in visitor: not probed. Run again with --probe if the site is yours.`);
+  try {
+    record('email and DNS', url, isLocalHost(url) ? { status: 'ran', note: 'local address, nothing to look up', findings: [] } : { status: 'ran', note: '', findings: await checkDns(url) });
+  } catch (err) {
+    record('email and DNS', url, { status: 'failed', note: err.message, findings: [] });
   }
   try {
     record('zap', url, values['no-zap'] ? { status: 'skipped', note: '--no-zap', findings: [] } : runZap(url, { active: values.active }));
