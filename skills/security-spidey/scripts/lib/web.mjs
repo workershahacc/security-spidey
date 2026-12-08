@@ -15,7 +15,7 @@ const get = (fetchImpl, url, extra = {}) => fetchImpl(url, { method: 'GET', head
 
 export function headerFindings(headers, url) {
   const findings = [];
-  const add = (severity, title, detail, fix, sheet = 'headers') => findings.push({ tool: 'headers', severity, title, where: url, detail, fix, sheet });
+  const add = (severity, title, detail, fix, sheet = 'headers') => findings.push({ tool: 'headers', severity, title, where: url, detail, fix, sheet, confidence: 'seen' });
   const csp = headers.get('content-security-policy') ?? '';
 
   if (!csp) add('medium', 'No Content-Security-Policy', 'Injected scripts run unrestricted.', "Start from default-src 'self' and widen only what breaks.", 'csp');
@@ -44,7 +44,7 @@ export async function checkSite(url, fetchImpl = fetch) {
     try {
       const plain = await get(fetchImpl, url.replace(/^https:/, 'http:'), { redirect: 'manual' });
       if (!(plain.status >= 300 && plain.status < 400 && (plain.headers.get('location') ?? '').startsWith('https:'))) {
-        findings.push({ tool: 'headers', severity: 'medium', title: 'Plain HTTP is not redirected to HTTPS', where: url, detail: `http answered ${plain.status}`, fix: 'Redirect every HTTP request to HTTPS.', sheet: 'hsts' });
+        findings.push({ tool: 'headers', severity: 'medium', title: 'Plain HTTP is not redirected to HTTPS', where: url, detail: `http answered ${plain.status}`, fix: 'Redirect every HTTP request to HTTPS.', sheet: 'hsts', confidence: 'seen' });
       }
     } catch {
       // Nothing listening on plain HTTP is fine.

@@ -88,13 +88,13 @@ export function parseTrivy(report) {
   for (const result of report.Results ?? []) {
     const where = result.Target;
     for (const v of result.Vulnerabilities ?? []) {
-      findings.push({ tool: 'trivy', severity: SEVERITY[v.Severity] ?? 'info', title: `Vulnerable dependency: ${v.PkgName}`, where, detail: `${v.VulnerabilityID} in ${v.InstalledVersion}`, fix: v.FixedVersion ? `Update to ${v.FixedVersion}` : 'No fixed version published yet.', sheet: 'deps' });
+      findings.push({ tool: 'trivy', severity: SEVERITY[v.Severity] ?? 'info', title: `Vulnerable dependency: ${v.PkgName}`, where, detail: `${v.VulnerabilityID} in ${v.InstalledVersion}`, fix: v.FixedVersion ? `Update to ${v.FixedVersion}` : 'No fixed version published yet.', sheet: 'deps', confidence: 'database', verify: 'Update the package, reinstall, and run security-spidey again: the entry should be gone.' });
     }
     for (const s of result.Secrets ?? []) {
-      findings.push({ tool: 'trivy', severity: SEVERITY[s.Severity] ?? 'high', title: `Secret in a file: ${s.Title}`, where: `${where}:${s.StartLine}`, detail: s.RuleID, fix: 'Revoke the secret, issue a new one and keep it out of the repository.', sheet: 'secrets' });
+      findings.push({ tool: 'trivy', severity: SEVERITY[s.Severity] ?? 'high', title: `Secret in a file: ${s.Title}`, where: `${where}:${s.StartLine}`, detail: s.RuleID, fix: 'Revoke the secret, issue a new one and keep it out of the repository. Deleting the file does not help while the old value still works.', sheet: 'secrets', confidence: 'seen', verify: 'Confirm the old key is refused by its provider, then run security-spidey again.' });
     }
     for (const m of result.Misconfigurations ?? []) {
-      findings.push({ tool: 'trivy', severity: SEVERITY[m.Severity] ?? 'info', title: `Misconfiguration: ${m.Title}`, where, detail: m.Message, fix: m.Resolution, sheet: 'docker' });
+      findings.push({ tool: 'trivy', severity: SEVERITY[m.Severity] ?? 'info', title: `Misconfiguration: ${m.Title}`, where, detail: m.Message, fix: m.Resolution, sheet: 'docker', confidence: 'seen' });
     }
   }
   return findings;
@@ -129,7 +129,8 @@ export function parseSemgrep(report) {
     title: `Code pattern: ${String(r.check_id).split('.').pop()}`,
     where: `${String(r.path).replaceAll('\\', '/')}:${r.start?.line ?? 0}`,
     detail: String(r.extra?.message ?? '').slice(0, 300),
-    fix: r.extra?.fix ? 'Semgrep offers an autofix for this rule.' : '',
+    fix: r.extra?.fix ? 'An automatic fix exists for this pattern; review it before applying.' : '',
+    confidence: 'pattern',
     sheet: /secret|token|key/i.test(r.check_id) ? 'secrets' : /xss/i.test(r.check_id) ? 'xss' : /csrf/i.test(r.check_id) ? 'csrf' : 'injection',
   }));
 }
@@ -200,6 +201,7 @@ export function parseZap(report) {
       where: (a.instances ?? []).slice(0, 3).map((i) => i.uri).join(', ') || site['@name'],
       detail: plainText(a.desc).slice(0, 300),
       fix: plainText(a.solution).slice(0, 300),
+      confidence: 'seen',
       sheet: /content security|csp/i.test(a.name) ? 'csp' : /transport|hsts/i.test(a.name) ? 'hsts' : /csrf/i.test(a.name) ? 'csrf' : 'headers',
     })),
   );

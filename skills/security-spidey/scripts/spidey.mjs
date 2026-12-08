@@ -4,6 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { auditGates } from './lib/gates.mjs';
+import { detectKinds, indexProject, KINDS, platformChecklist } from './lib/project.mjs';
 import { countBySeverity, writeReport } from './lib/report.mjs';
 import { runSemgrep, runTrivy, runZap, toolStatus } from './lib/scanners.mjs';
 import { checkSite } from './lib/web.mjs';
@@ -16,6 +17,7 @@ With no target, the current folder is scanned. Only scan code and sites you own.
   --no-semgrep   skip code pattern scan
   --no-zap       skip the ZAP scan of live sites
   --active       ZAP active scan; local addresses only (localhost, 127.0.0.1, *.test)
+  --kind <list>  what the project is, when the guess is wrong: ${Object.keys(KINDS).join(', ')}
   --out <dir>    where to write the report (default: <first project>/.security-spidey)
   doctor         show which tools are installed
 
@@ -28,6 +30,7 @@ const { values, positionals } = parseArgs({
     'no-semgrep': { type: 'boolean' },
     'no-zap': { type: 'boolean' },
     active: { type: 'boolean' },
+    kind: { type: 'string' },
     out: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -56,6 +59,9 @@ for (const folder of folders) {
 const checks = [];
 const findings = [];
 const endpoints = [];
+const kinds = [];
+const manual = new Set();
+const chosenKinds = values.kind?.split(',').map((k) => k.trim()).filter(Boolean);
 // With several projects, say which one each line belongs to.
 const label = (folder) => (folders.length > 1 ? basename(folder) : '');
 
@@ -71,6 +77,18 @@ for (const folder of folders) {
   const gates = auditGates(folder);
   endpoints.push(...gates.endpoints.map((e) => (label(folder) ? { ...e, target: label(folder) } : e)));
   record('bot-gate audit', folder, { status: 'ran', note: `${gates.endpoints.length} endpoint file(s)${gates.platforms.length ? `; ${gates.platforms.join(', ')}` : ''}`, findings: gates.findings });
+  const project = indexProject(folder);
+  let found;
+  try {
+    found = detectKinds(project, { endpoints: gates.endpoints.length, chosen: chosenKinds });
+  } catch (err) {
+    console.error(err.message);
+    process.exit(64);
+  }
+  kinds.push(...found.map((k) => (label(folder) ? { ...k, label: `${label(folder)}: ${k.label}` } : k)));
+  for (const k of found) for (const item of KINDS[k.kind].manual) manual.add(item);
+  for (const item of platformChecklist(gates.platforms)) manual.add(item);
+  console.log(`  looks like: ${found.map((k) => k.kind).join(', ') || 'nothing in particular'}`);
   record('trivy', folder, values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder));
   record('semgrep', folder, values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder));
 }
@@ -90,7 +108,7 @@ for (const url of urls) {
 }
 
 const out = values.out ? resolve(values.out) : join(folders[0] ?? process.cwd(), '.security-spidey');
-const path = writeReport(out, { when: new Date().toISOString(), checks, findings, endpoints });
+const path = writeReport(out, { when: new Date().toISOString(), checks, findings, endpoints, kinds, manual: [...manual] });
 const counts = countBySeverity(findings);
 console.log(`\n${Object.entries(counts).map(([s, n]) => `${n} ${s}`).join(', ')}`);
 console.log(`Report: ${path}`);

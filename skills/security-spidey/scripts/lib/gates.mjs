@@ -4,11 +4,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { auditSql } from './database.mjs';
 import { reachableText, readText, rel, walk } from './files.mjs';
+import { NOT_DEPLOYED } from './project.mjs';
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|py|html|astro|svelte|vue)$/;
 const SERVER_CANDIDATE = /\.(?:[cm]?[jt]sx?|py|astro|svelte)$/;
-// Tests, build scripts and docs are not what visitors can reach.
-const NOT_DEPLOYED = /(?:^|\/)(?:test|tests|__tests__|__mocks__|e2e|fixtures|scripts|docs|examples)\/|\.(?:test|spec)\.\w+$|\.d\.[cm]?ts$/;
 
 // Folders whose files are public routes whatever their code looks like.
 const ROUTE_PATH = /(?:^|\/)supabase\/functions\/(?!_)[^/]+\/index\.[cm]?[jt]sx?$|(?:^|\/)(?:pages\/api|netlify\/(?:edge-)?functions)\/(?!(?:.*\/)?_)/;
@@ -73,6 +72,7 @@ function platforms(root) {
   const found = [];
   if (['wrangler.toml', 'wrangler.json', 'wrangler.jsonc', 'functions', 'public/_headers'].some(has)) found.push('cloudflare');
   if (has('vercel.json') || /"next"\s*:/.test(pkg)) found.push('vercel-or-next');
+  if (['netlify.toml', 'netlify'].some(has)) found.push('netlify');
   if (['Dockerfile', 'docker-compose.yml', 'compose.yaml', 'nginx.conf'].some(has)) found.push('self-hosted');
   if (/"express"\s*:/.test(pkg)) found.push('express');
   return found;
