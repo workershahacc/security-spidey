@@ -46,7 +46,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/spidey.mjs" <targets>
 - `doctor` shows which scanners are installed. `install trivy|betterleaks|zizmor` downloads a pinned, checksum-verified copy: **ask before installing**. Without scanners the run still works and lists what it skipped.
 - A ZAP or large Semgrep run can take several minutes: run it in the background or with a long timeout.
 
-Exit code 1 means critical or high findings, 2 means a check did not run. Neither is a crash.
+Exit code 1 means critical or high findings, 2 means a check did not run. Neither is a crash. 64 means the command was refused: read its message.
 
 ## 3. Read the report and confirm the kind
 

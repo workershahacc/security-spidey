@@ -31,7 +31,7 @@ With no target, the current folder is scanned. Only scan code and sites you own.
   install <tool> download a pinned, checksum-verified copy: ${Object.keys(PINNED).join(', ')}
   uninstall      remove the copies install downloaded
 
-Exit code: 1 critical or high findings, 2 a check did not run, 0 otherwise.`;
+Exit code: 1 critical or high findings, 2 a check did not run, 64 the command was refused (a wrong option or target), 0 otherwise.`;
 
 let parsed;
 try {
@@ -95,6 +95,12 @@ if (positionals[0] === 'uninstall') {
 const urls = positionals.filter((p) => /^https?:\/\//i.test(p));
 const folders = positionals.filter((p) => !/^https?:\/\//i.test(p)).map((p) => resolve(p));
 if (!urls.length && !folders.length) folders.push(process.cwd());
+// Refuse the whole run before any request, not only the ZAP step: --active is for local addresses.
+const publicTargets = values.active ? urls.filter((u) => !isLocalHost(u)) : [];
+if (publicTargets.length) {
+  console.error(`--active attacks the target, so it is only allowed against a local address (localhost, 127.0.0.1, *.test). Not local: ${publicTargets.join(', ')}\n\n${USAGE}`);
+  process.exit(64);
+}
 for (const folder of folders) {
   if (!existsSync(folder) || !statSync(folder).isDirectory()) {
     console.error(`Not a folder: ${folder}\n\n${USAGE}`);

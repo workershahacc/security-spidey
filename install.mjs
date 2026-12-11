@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Installs /security-spidey for Claude Code on Windows, macOS and Linux. Node 20+, nothing else.
-//   node install.mjs              link the skill into ~/.claude/skills/security-spidey
+// Installs /security-spidey and /spidey-review for Claude Code on Windows, macOS and Linux. Node 20+, nothing else.
+//   node install.mjs              link both into ~/.claude/skills/
 //   node install.mjs --tools      also download the pinned scanners (asks first; --yes to skip asking)
 //   node install.mjs --uninstall  remove the link and the downloaded scanners
 // Update: git pull in this folder. The link points here, so nothing else changes.
@@ -25,9 +25,12 @@ if (values.help) {
   process.exit(0);
 }
 
-const source = join(dirname(fileURLToPath(import.meta.url)), 'skills', 'security-spidey');
+// /security-spidey finds and fixes; /spidey-review finds and asks before changing anything.
+const NAMES = ['security-spidey', 'spidey-review'];
+const repo = dirname(fileURLToPath(import.meta.url));
 const skills = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'skills');
-const link = join(skills, 'security-spidey');
+const pairs = NAMES.map((name) => ({ source: join(repo, 'skills', name), link: join(skills, name) }));
+const source = pairs[0].source;
 
 /** A link this installer made: a symlink or junction. Anything else at that path is the user's and is left alone. */
 const isLink = (path) => {
@@ -40,11 +43,13 @@ const isLink = (path) => {
 const exists = (path) => isLink(path) || existsSync(path);
 
 if (values.uninstall) {
-  if (isLink(link)) {
-    rmSync(link); // removes the link only, never the folder it points to
-    console.log(`Removed ${link}`);
-  } else if (exists(link)) {
-    console.log(`${link} is a real folder, not a link from this installer. Left it alone.`);
+  for (const { link } of pairs) {
+    if (isLink(link)) {
+      rmSync(link); // removes the link only, never the folder it points to
+      console.log(`Removed ${link}`);
+    } else if (exists(link)) {
+      console.log(`${link} is a real folder, not a link from this installer. Left it alone.`);
+    }
   }
   uninstallTools();
   console.log(`Removed ${TOOLS_DIR}. Scanners you installed some other way are untouched.`);
@@ -53,16 +58,20 @@ if (values.uninstall) {
 }
 
 mkdirSync(skills, { recursive: true });
-if (exists(link) && !isLink(link)) {
-  console.error(`${link} already exists and is not a link made by this installer. Move it, then run this again.`);
+// Check every place first, so a clash never leaves one command linked and the other not.
+const taken = pairs.filter(({ link }) => exists(link) && !isLink(link));
+if (taken.length) {
+  for (const { link } of taken) console.error(`${link} already exists and is not a link made by this installer. Move it, then run this again.`);
   process.exit(1);
 }
-if (isLink(link)) {
-  if (resolve(dirname(link), readlinkSync(link)) !== resolve(source)) console.log(`Replacing the old link (it pointed to ${readlinkSync(link)})`);
-  rmSync(link);
+for (const { source: from, link } of pairs) {
+  if (isLink(link)) {
+    if (resolve(dirname(link), readlinkSync(link)) !== resolve(from)) console.log(`Replacing the old link (it pointed to ${readlinkSync(link)})`);
+    rmSync(link);
+  }
+  symlinkSync(from, link, process.platform === 'win32' ? 'junction' : 'dir');
+  console.log(`Linked ${link} -> ${from}`);
 }
-symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir');
-console.log(`Linked ${link} -> ${source}`);
 
 if (values.tools) {
   const downloads = Object.keys(PINNED).map((tool) => ({ tool, asset: assetFor(tool) }));
@@ -85,4 +94,4 @@ if (values.tools) {
 
 console.log('');
 spawnSync(process.execPath, [join(source, 'scripts', 'spidey.mjs'), 'doctor'], { stdio: 'inherit' });
-console.log('\nIn Claude Code, run: /security-spidey');
+console.log('\nIn Claude Code, run /security-spidey to find and fix, or /spidey-review to find and be asked before anything changes.');

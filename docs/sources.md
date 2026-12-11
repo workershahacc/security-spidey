@@ -89,7 +89,7 @@ Nothing from these projects is copied into this repository. Share-alike (CC BY-S
 | [OWASP/www-project-automated-threats-to-web-applications](https://github.com/OWASP/www-project-automated-threats-to-web-applications) | no | 2026-09-03 | null | link | OAT list in `assets/oats/EN`; changelog v1.30 (17 Mar 2026) renamed OAT-003 |
 | [OWASP/www-project-top-10-for-large-language-model-applications](https://github.com/OWASP/www-project-top-10-for-large-language-model-applications) | no | 2026-08-05 | NOASSERTION | link (redirect) | README: "legacy entry point and historical archive"; active work moved to GenAI-Security-Project/GenAI-LLM-Top10; "Current release: OWASP GenAI LLM Top 10 2026 — published August 4, 2026" |
 | [PaddleHQ/paddle-node-sdk](https://github.com/PaddleHQ/paddle-node-sdk) | no | 2026-12-07 | Apache-2.0 | link | `paddle.webhooks.unmarshal`. |
-| [paypal/PayPal-node-SDK](https://github.com/paypal/PayPal-node-SDK) | no | ? | n/a | reject | Repository no longer found on GitHub. |
+| paypal/PayPal-node-SDK (removed from GitHub) | no | ? | n/a | reject | Repository no longer found on GitHub. |
 | [paytm/Paytm_Node_Checksum](https://github.com/paytm/Paytm_Node_Checksum) | no | 2023-09-17 | none | link | `PaytmChecksum.generateSignature` / `verifySignature`, SHA-256. |
 | [PhonePe/phonepe-pg-sdk-node](https://github.com/PhonePe/phonepe-pg-sdk-node) | no | 2026-10-14 | Apache-2.0 | link | README shows `client.validateCallback(username, password, authorizationHeader, body)`. 1 star. |
 | [polarsource/polar](https://github.com/polarsource/polar) | no | 2026-12-08 | Apache-2.0 | link | Current SDK home. |

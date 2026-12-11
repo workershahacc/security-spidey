@@ -1,6 +1,6 @@
 # security-spidey
 
-One command, `/security-spidey`, in [Claude Code](https://claude.com/claude-code). It looks at a website or app you own and tells you, in plain words, what an attacker could do to it, worst first, and how to fix each one. Anything it could not check is listed as not checked.
+Two commands in [Claude Code](https://claude.com/claude-code): `/security-spidey` and `/spidey-review`. Each looks at a website or app you own and tells you, in plain words, what an attacker could do to it, worst first, and how to fix each one. Anything it could not check is listed as not checked.
 
 It knows the holes each kind of site is known for: shops and payments, communities, portfolios and blogs, apps on Supabase or Firebase, apps that call a paid AI model, and (with fewer automatic checks) SaaS apps, booking sites, APIs and chat bots, rented servers, and WordPress or hosted builders. It also helps when something has gone wrong: a site under attack, a leaked key, a project you took over, or a vulnerability report from a stranger.
 
@@ -26,7 +26,7 @@ macOS or Linux:
 git clone https://github.com/workershahacc/security-spidey ~/security-spidey && node ~/security-spidey/install.mjs
 ```
 
-The installer links the skill into `~/.claude/skills/security-spidey` (or `$CLAUDE_CONFIG_DIR/skills`). **Keep the cloned folder**: the link points to it.
+The installer links both commands into `~/.claude/skills/` (or `$CLAUDE_CONFIG_DIR/skills`), as `security-spidey` and `spidey-review`. **Keep the cloned folder**: the links point to it.
 
 ### Optional scanners
 
@@ -48,7 +48,7 @@ node "$HOME\security-spidey\skills\security-spidey\scripts\spidey.mjs" doctor
 
 Update: run `git pull` in the cloned folder. The link already points there.
 
-Uninstall: `node install.mjs --uninstall` in the cloned folder removes the link and the downloaded scanners, then you can delete the folder.
+Uninstall: `node install.mjs --uninstall` in the cloned folder removes both links and the downloaded scanners, then you can delete the folder.
 
 ## Use
 
@@ -61,6 +61,15 @@ In Claude Code, from your project's folder:
 ```
 
 Claude runs the checks, asks you to confirm what kind of site it is, reads the code behind every request that writes data or sends email or texts, and gives you the top three problems first. It offers to fix them; it asks first, writes a test that fails without the fix, and never commits, pushes or deploys for you.
+
+To only see the problems, use `/spidey-review` instead:
+
+```text
+/spidey-review
+/spidey-review https://your-site.example
+```
+
+It runs the same checks and the same reading of the code, lists every flaw with the change that would fix it, and changes nothing. At the end it asks which changes to make: all, some by number, or none.
 
 Without Claude, the script runs the automatic checks on its own:
 
@@ -78,7 +87,7 @@ The report is `.security-spidey/report.md` in your project. That folder ignores 
 - **Findings** by severity (critical, high, medium, low, info). Each says how sure it is (traced in the code, or a pattern match that needs a look), the fix, and how to confirm the fix.
 - **Not checked**: scanners that were missing or failed, and dashboard and DNS settings the code cannot show. Treat those areas as unknown, not clean.
 
-Exit code 1 means critical or high findings; 2 means a check did not run.
+Exit code 1 means critical or high findings; 2 means a check did not run; 64 means the command itself was refused (a wrong option, a missing folder, or `--active` on an address that is not local).
 
 ## What it does and does not do
 

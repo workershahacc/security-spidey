@@ -36,3 +36,32 @@ test('the report names each kind by the key SKILL.md routes on', () => {
 test('SKILL.md stays short', () => {
   assert.ok(skill.split('\n').length <= 130, `SKILL.md has ${skill.split('\n').length} lines`);
 });
+
+const skillsDir = fileURLToPath(new URL('../skills/', import.meta.url));
+const frontmatter = (text) => Object.fromEntries([...(text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '').matchAll(/^([\w-]+):\s*(.*)$/gm)].map((m) => [m[1], m[2].replace(/^"|"$/g, '')]));
+
+test('each skill is named after its folder, with a description that fits the skill listing', () => {
+  for (const name of ['security-spidey', 'spidey-review']) {
+    const text = readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+    const meta = frontmatter(text);
+    assert.equal(meta.name, name);
+    assert.ok(meta.description && meta.description.length <= 1536, `${name} description is ${meta.description?.length} characters`);
+  }
+});
+
+test('every ${CLAUDE_SKILL_DIR} path in either skill points at a real file', () => {
+  for (const name of ['security-spidey', 'spidey-review']) {
+    const text = readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8');
+    const paths = [...text.matchAll(/\$\{CLAUDE_SKILL_DIR\}\/([\w./-]+)/g)].map((m) => m[1].replace(/\/$/, ''));
+    assert.ok(paths.length >= 2, `${name} names too few paths`);
+    for (const p of paths) assert.ok(existsSync(join(skillsDir, name, p)), `${name}: missing ${p}`);
+  }
+});
+
+test('/spidey-review changes nothing before the user answers, and hands fixing to the shared guide', () => {
+  const review = readFileSync(join(skillsDir, 'spidey-review', 'SKILL.md'), 'utf8');
+  assert.match(review, /Until the user answers, change nothing/);
+  assert.match(review, /Skip its step 6/);
+  assert.match(review, /references\/fixing\.md/);
+  assert.match(skill, /## 6\. Fix/, 'the step spidey-review skips must still be called step 6');
+});

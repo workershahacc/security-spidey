@@ -175,3 +175,5 @@ A smaller model (Claude Haiku) was given only `SKILL.md` and told to audit a cop
 | 2 | 11 | Found: negative and fractional quantities are stored. It judged that they reach no payment in this code, which is correct for this fixture | None needed |
 
 Both runs asked the questions the skill requires (confirm the kind, ask before `--probe`), chose the safe default when no one could answer, and changed nothing.
+
+The same model was then given only `/spidey-review` on the same project. It reported all 11 planted holes and the cart quantity, proposed 11 numbered changes each with the test that would prove it, listed what only the owner can do, and ended by asking which changes to make. A checksum of every project file before and after showed nothing had changed; the only files written were the report's own folder.
