@@ -42,7 +42,13 @@ test('git config in a scanned repository cannot run a command during --changed',
     assert.ok(readdirSync(marks).length > 0, 'plain git should have run at least one planted command');
     for (const mark of readdirSync(marks)) rmSync(join(marks, mark));
 
-    assert.deepEqual([...changedFiles(repo, 'HEAD')].sort(), ['.gitattributes', 'a.js', 'c.js']);
+    const found = [...changedFiles(repo, 'HEAD')].sort();
+    // On failure, show what git saw: its version, the index flags (lower case = trusted as unchanged)
+    // and every config value that applies, including the machine's own.
+    const safe = (...args) => spawnSync('git', ['-c', 'core.fsmonitor=false', '-c', 'filter.evil.clean=', '-c', 'filter.evil.process=', '-c', 'filter.evil.required=false', ...args], { cwd: repo, encoding: 'utf8', timeout: 30_000 });
+    const why = () => ['git --version', 'ls-files -v -f --debug', 'diff --name-status HEAD', 'status --porcelain=v1 --untracked-files=all', 'config --list --show-origin --show-scope']
+      .map((cmd) => { const out = safe(...cmd.split(' ').slice(cmd.startsWith('git ') ? 1 : 0)); return `$ git ${cmd.replace(/^git /, '')}\n${out.stdout}${out.stderr}`; }).join('\n');
+    assert.deepEqual(found, ['.gitattributes', 'a.js', 'c.js'], found.includes('a.js') ? '' : why());
     assert.deepEqual(readdirSync(marks), [], 'no planted command ran');
   } finally {
     rmSync(dir, { recursive: true, force: true });
