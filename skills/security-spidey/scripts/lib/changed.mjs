@@ -40,10 +40,11 @@ const paths = (stdout) => stdout.split('\0').filter(Boolean);
 /** Files changed since `base`: committed, staged, unstaged and new. Paths relative to root, with / separators. */
 export function changedFiles(root, base) {
   if (!SAFE_REF.test(base)) throw new Error(`Not a usable git ref: ${base}`);
-  const top = git(root, ['rev-parse', '--show-toplevel']).split('\n')[0].trim();
-  const fromTop = (p) => relative(root, join(top, p)).replaceAll('\\', '/');
+  // --relative: paths come back relative to root, limited to root. Rebuilding them from
+  // --show-toplevel broke when root is reached through a symlink or a short name, as git reports the
+  // real path, and every edited file then looked as if it were outside the project.
   const files = [
-    ...paths(git(root, ['diff', '--name-only', '-z', '--no-ext-diff', '--no-textconv', base, '--'])).map(fromTop),
+    ...paths(git(root, ['diff', '--name-only', '-z', '--relative', '--no-ext-diff', '--no-textconv', base, '--'])).map((p) => p.replaceAll('\\', '/')),
     ...paths(git(root, ['ls-files', '-z', '--others', '--exclude-standard'])).map((p) => p.replaceAll('\\', '/')),
   ];
   return new Set(files.filter((p) => !p.startsWith('..')));

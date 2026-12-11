@@ -1,7 +1,7 @@
 // --changed and the two extra scanners: they must not run the scanned project's commands, and must not copy secrets.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -118,4 +118,26 @@ test('real zizmor finds the planted workflow injection offline', { skip: !tools.
   assert.ok(result.findings.some((f) => f.title === 'Workflow runs text from an issue or pull request as a command' && f.where === '.github/workflows/greet.yml:12'));
   assert.deepEqual(runZizmor(fileURLToPath(new URL('./fixtures/shop-fixed', import.meta.url))), { status: 'ran', note: 'no .github folder', findings: [] });
   assert.ok(!existsSync(fileURLToPath(new URL('./fixtures/lessons-open/.zizmor.yml', import.meta.url))));
+});
+
+// Found on the macOS and Windows CI runners: their temp folders are reached through a symlink or a
+// short name, git reports the real path, and every edited file was dropped as "outside the project".
+test('--changed finds edited files when the project is reached through a link', { skip: !gitOk && 'git is not installed' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'spidey-link-'));
+  try {
+    const repo = join(dir, 'real');
+    mkdirSync(repo);
+    const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' });
+    git('init', '-q');
+    writeFileSync(join(repo, 'a.js'), 'a\n');
+    git('add', '.');
+    git('commit', '-qm', 'one');
+    writeFileSync(join(repo, 'a.js'), 'a2\n');
+    writeFileSync(join(repo, 'b.js'), 'b\n');
+    const link = join(dir, 'link');
+    symlinkSync(repo, link, process.platform === 'win32' ? 'junction' : 'dir');
+    assert.deepEqual([...changedFiles(link, 'HEAD')].sort(), ['a.js', 'b.js']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
