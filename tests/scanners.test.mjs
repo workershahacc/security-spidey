@@ -68,3 +68,28 @@ test('the live check only ever sends GET', async () => {
   } });
   assert.deepEqual(methods, ['GET', 'GET', 'GET']);
 });
+
+// Found by the Juice Shop run: its packaged build has no lock file, so Trivy checked no dependency
+// and the report still said it ran.
+test('a package.json with dependencies and no lock file is named, since Trivy reads lock files only', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const root = mkdtempSync(join(tmpdir(), 'spidey-lock-'));
+  try {
+    const put = (name, text) => { mkdirSync(join(root, name, '..'), { recursive: true }); writeFileSync(join(root, name), text); };
+    put('package.json', '{"dependencies":{"express":"5.1.0"}}');
+    put('tools/package.json', '{"name":"no-deps"}');
+    put('web/package.json', '{"devDependencies":{"vite":"7.0.0"}}');
+    put('web/pnpm-lock.yaml', 'lockfileVersion: 9.0\n');
+    put('workspace/package.json', '{"dependencies":{"zod":"4.0.0"}}');
+    put('workspace/packages/a/package.json', '{"dependencies":{"zod":"4.0.0"}}');
+    put('workspace/package-lock.json', '{}');
+    const { unlockedManifests } = await import('../skills/security-spidey/scripts/lib/scanners.mjs');
+    assert.deepEqual(unlockedManifests(root), ['package.json']);
+    put('package-lock.json', '{}');
+    assert.deepEqual(unlockedManifests(root), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -79,7 +79,9 @@ For each endpoint, open the code and list **every branch** that reaches a databa
 
 For each branch, name the gate a script cannot pass: a server-verified bot token, a login, or a signed token the site issued. A rate limit, a honeypot, a blocked-name list, an Origin check or a widget in the page is **not** such a gate. A branch without one is open.
 
-Also ask: can a caller choose who receives a message? Can text they typed land in it? Can one request be sent again to repeat it? Then follow the kind guide's "Trace by hand" list.
+Also ask: can a caller choose who receives a message? Can text they typed land in it? Can one request be sent again to repeat it?
+
+A login answers who can call an endpoint, not what a signed-in user can do with it. Signed-in users attack too. For every endpoint, gated or not, also work through the kind guide's "Trace by hand" list: where prices, quantities and totals come from (negative or huge numbers), whose record it is, what can be repeated or raced. Do not call an endpoint a false positive until both questions are answered.
 
 Some doors have no handler to read: hosted database rules and functions, sign-in libraries' routes, and dashboard settings. Check them, or list them for the user.
 

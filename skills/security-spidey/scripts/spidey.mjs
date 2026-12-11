@@ -8,7 +8,7 @@ import { auditCode } from './lib/code.mjs';
 import { auditGates } from './lib/gates.mjs';
 import { detectKinds, indexProject, KINDS, platformChecklist } from './lib/project.mjs';
 import { countBySeverity, writeReport } from './lib/report.mjs';
-import { isLocalHost, runBetterleaks, runSemgrep, runTrivy, runZap, runZizmor, toolStatus } from './lib/scanners.mjs';
+import { isLocalHost, runBetterleaks, runSemgrep, runTrivy, runZap, unlockedManifests, runZizmor, toolStatus } from './lib/scanners.mjs';
 import { BY_HAND, installTool, PINNED, TOOLS_DIR, uninstallTools } from './lib/tools.mjs';
 import { checkDns, checkSite, PLATFORM_HOST } from './lib/web.mjs';
 
@@ -156,7 +156,11 @@ for (const folder of folders) {
   console.log(`  looks like: ${found.map((k) => k.kind).join(', ') || 'nothing in particular'}`);
   const code = auditCode(project, gates);
   record('code checks', folder, { status: 'ran', note: `${code.units.length} request handler(s)`, findings: code.findings });
-  record('trivy', folder, values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder));
+  const trivy = values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder);
+  record('trivy', folder, trivy);
+  if (trivy.status === 'ran') {
+    for (const name of unlockedManifests(folder)) manual.add(`Dependencies in ${label(folder) ? `${label(folder)}/` : ''}${name}: there is no lock file, and Trivy reads lock files only, so they were not checked for known holes. Run the package manager's install once to create one (for npm, package-lock.json), commit it, and run again.`);
+  }
   const semgrep = values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder);
   record('semgrep', folder, semgrep);
   if (semgrep.status === 'ran') manual.add("Code the project tells Semgrep to skip (its .semgrepignore file and nosemgrep comments): Semgrep honours them, so look at what they exclude.");

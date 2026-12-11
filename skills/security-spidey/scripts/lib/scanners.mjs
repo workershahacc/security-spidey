@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, relative } from 'node:path';
-import { SKIP_DIRS } from './files.mjs';
+import { readText, rel, SKIP_DIRS, walk } from './files.mjs';
 import { DATA_DIR, installedPath } from './tools.mjs';
 
 export { DATA_DIR };
@@ -124,6 +124,32 @@ export function runTrivy(root) {
   rmSync(dir, { recursive: true, force: true });
   if (out.status !== 0 || !report) return { status: 'failed', note: tail(out), findings: [] };
   return { status: 'ran', note: '', findings: parseTrivy(report) };
+}
+
+const LOCK_FILES = ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'];
+
+/**
+ * package.json files with dependencies and no lock file beside them or in a folder above (a workspace).
+ * Trivy reads lock files only, so their dependencies go unchecked even when Trivy "ran".
+ */
+export function unlockedManifests(root) {
+  const out = [];
+  for (const path of walk(root)) {
+    const name = rel(root, path);
+    if (!/(?:^|\/)package\.json$/.test(name)) continue;
+    let pkg;
+    try {
+      pkg = JSON.parse(readText(path) ?? '');
+    } catch {
+      continue;
+    }
+    if (!Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).length) continue;
+    const parts = name.split('/').slice(0, -1);
+    let locked = false;
+    for (let i = parts.length; i >= 0 && !locked; i--) locked = LOCK_FILES.some((lock) => existsSync(join(root, ...parts.slice(0, i), lock)));
+    if (!locked) out.push(name);
+  }
+  return out.sort();
 }
 
 export function parseSemgrep(report) {
