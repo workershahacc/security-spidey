@@ -32,7 +32,7 @@ If the user's words match a situation, read that reference first:
 | Someone reported a vulnerability | `references/vulnerability-report.md` |
 | Collects personal data, or children's data | `references/personal-data.md` |
 | About to launch | `references/before-launch.md` |
-| Check only a pull request, or set up CI | step 2 (`--changed`) and `docs/ci-template.yml` in the repository |
+| Check only a pull request, or set up CI | step 2 (`--changed`) and `${CLAUDE_SKILL_DIR}/../../docs/ci-template.yml` |
 
 ## 2. Run the checks
 

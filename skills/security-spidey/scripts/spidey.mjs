@@ -159,7 +159,7 @@ for (const folder of folders) {
   const trivy = values['no-trivy'] ? { status: 'skipped', note: '--no-trivy', findings: [] } : runTrivy(folder);
   record('trivy', folder, trivy);
   if (trivy.status === 'ran') {
-    for (const name of unlockedManifests(folder)) manual.add(`Dependencies in ${label(folder) ? `${label(folder)}/` : ''}${name}: there is no lock file, and Trivy reads lock files only, so they were not checked for known holes. Run the package manager's install once to create one (for npm, package-lock.json), commit it, and run again.`);
+    for (const name of unlockedManifests(folder)) manual.add(`Dependencies in ${label(folder) ? `${label(folder)}/` : ''}${name}: there is no lock file, and Trivy reads lock files only, so they were not checked for known holes. Create one without running the project's install scripts (for npm: npm install --package-lock-only --ignore-scripts), commit it, and run again.`);
   }
   const semgrep = values['no-semgrep'] ? { status: 'skipped', note: '--no-semgrep', findings: [] } : runSemgrep(folder);
   record('semgrep', folder, semgrep);

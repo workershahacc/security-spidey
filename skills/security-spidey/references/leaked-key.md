@@ -29,4 +29,4 @@ GitHub's guide uses git-filter-repo (2.47 or later) with `--sensitive-data-remov
 - Keep keys in environment settings or a secrets store, never in code. Keep `.env` in `.gitignore`.
 - Browser-visible variables (`NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`) must hold only keys meant to be public.
 - GitHub push protection blocks known secret formats before they are pushed: on by default for your own pushes to public repositories on GitHub.com, and switchable per repository under Settings, Advanced Security. <https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection>
-- Run this skill (it includes a secret scan) before each release, or in CI with `docs/ci-template.yml`.
+- Run this skill (it includes a secret scan) before each release, or in CI with the template in the security-spidey folder, `docs/ci-template.yml`.

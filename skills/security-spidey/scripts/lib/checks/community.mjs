@@ -108,7 +108,8 @@ export function auditCommunity(project, gates) {
     if (/orders?|baskets?|carts?|addresse?s?|invoices?|bookings?|messages?|profiles?|users?|accounts?|documents?|files?|tickets?|payments?|subscriptions?|notes?|chats?/i.test(where)) {
       const names = requestNames(text);
       const byId = text.match(new RegExp(String.raw`(?:findUnique|findFirst|findById|findOne|findByPk|\.eq|\.match|get|where)\s*\(\s*(?:\{\s*(?:where\s*:\s*\{\s*)?(?:id\s*:\s*)?|['"]id['"]\s*,\s*)?${fromRequest(names, 'id|orderId|order_id|bookingId|userId|user_id|invoiceId|messageId|documentId|fileId')}`));
-      const owner = /\b(?:user_?id|owner(?:_?id)?|customer_?id|author_?id|account_?id|created_by|member_?id)\b\s*[:=,]|session\??\.user|auth\.uid\s*\(|getUser\s*\(|currentUser|user\.id|ctx\.user|req\.user|locals\.user/i.test(text); // i: Sequelize names the column UserId
+      // An owner value the client sends (req.body.userId) is not an owner check.
+      const owner = /\b(?:user_?id|owner(?:_?id)?|customer_?id|author_?id|account_?id|created_by|member_?id)\b\s*[:=,](?!\s*(?:req(?:uest)?\.)?(?:body|query|params)\??\.)|session\??\.user|auth\.uid\s*\(|getUser\s*\(|currentUser|user\.id|ctx\.user|req\.user|locals\.user/i.test(text); // i: Sequelize names the column UserId
       if (byId && !owner) {
         add({ severity: SIGNALS.login.test(text) ? 'medium' : 'high', title: "Records fetched by ID without checking whose they are", where, impact: "Someone can change the number or ID in the address and read or change another customer's order, booking or messages.", fix: 'Add the owner to the lookup (where id = ? and user_id = the signed-in user), or check ownership before answering.', verify: 'Sign in as one test user and request another test user\'s record: it must answer 404 or 403.', sheet: 'idor' });
       }

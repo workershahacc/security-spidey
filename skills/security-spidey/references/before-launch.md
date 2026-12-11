@@ -27,6 +27,6 @@ A short list to go through with the user before a site goes public. Run the full
 
 - [ ] Someone watches sign-ups, sends and spend for the first days.
 - [ ] Error tracking or logs that someone reads.
-- [ ] The audit is run again after big changes, or in CI (`docs/ci-template.yml`).
+- [ ] The audit is run again after big changes, or in CI (the template is `docs/ci-template.yml` in the security-spidey folder).
 
 Passing this list does not make a site unhackable. It closes the common holes.

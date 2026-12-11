@@ -138,11 +138,14 @@ test('a mention of SSRF is not a guard against it', () => {
   assert.deepEqual(scan({ ...EXPRESS, 'routes/profileImageUrlUpload.ts': route("    if (isPrivate(new URL(url).hostname)) return res.status(400).end()\n") }), []);
 });
 
-test('a basket fetched by ID with the shorthand where: { id }, and one tied to its owner', () => {
+test('a basket fetched by ID: the shorthand where: { id }, an owner from the session, and one the client sends', () => {
   const route = (owner) => `import { type Request, type Response } from 'express'\nexport function retrieveBasket () {\n  return async (req: Request, res: Response) => {\n    const id = req.params.id\n    const basket = await BasketModel.findOne({ where: { id${owner} } })\n    res.json(basket)\n  }\n}\n`;
   assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route('') }),
     ["high: Records fetched by ID without checking whose they are @ routes/basket.ts"]);
   assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route(', userId: res.locals.user.id') }), []);
   // Sequelize names the owner column UserId.
-  assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route(', UserId: req.body.UserId') }), []);
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route(', UserId: session.user.id') }), []);
+  // An owner the client sends is no owner check: anyone can send someone else's ID.
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route(', UserId: req.body.UserId') }),
+    ["high: Records fetched by ID without checking whose they are @ routes/basket.ts"]);
 });
