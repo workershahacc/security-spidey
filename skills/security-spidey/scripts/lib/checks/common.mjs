@@ -51,4 +51,4 @@ export const MODEL_CALL =
 
 // A request handler: the shapes the bot-gate audit counts as endpoints, plus GET-only handlers.
 export const HANDLER =
-  /export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|onRequest\w*|handler|action|loader)\b|export\s+const\s+(?:GET|POST|onRequest\w*|handler)\b|export\s+default\s+(?:async\s+)?function|\b(?:app|router|server|fastify|hono|api)\s*\.\s*(?:get|post|put|patch|delete|all|use)\s*\(|\bDeno\.serve\s*\(|\bserve\s*\(\s*async|^\s*['"]use server['"]|module\.exports\s*=|export\s+default\s*\{[\s\S]{0,200}?\bfetch\s*\(/m;
+  /export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|onRequest\w*|handler|action|loader)\b|export\s+const\s+(?:GET|POST|onRequest\w*|handler)\b|export\s+default\s+(?:async\s+)?function|\b(?:app|router|server|fastify|hono|api)\s*\.\s*(?:get|post|put|patch|delete|all|use)\s*\(|\bDeno\.serve\s*\(|\bserve\s*\(\s*async|^\s*['"]use server['"]|module\.exports\s*=|\(\s*req\s*(?::\s*[\w.]+(?:<[^>]*>)?\s*)?,\s*res\s*(?::\s*[\w.]+(?:<[^>]*>)?\s*)?[,)]|export\s+default\s*\{[\s\S]{0,200}?\bfetch\s*\(/m;

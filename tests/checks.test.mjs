@@ -128,3 +128,21 @@ test('a chat bot webhook that never checks Telegram\'s secret token', () => {
   const closed = scan({ ...pkg, 'app/api/telegram/route.ts': bot("  if (req.headers.get('x-telegram-bot-api-secret-token') !== process.env.TG_SECRET) return new Response(null, { status: 401 });\n") });
   assert.ok(!closed.some((f) => /nobody signed/.test(f)), closed.join('\n'));
 });
+
+// Found by the Juice Shop run.
+const EXPRESS = { 'package.json': '{"dependencies":{"express":"5.1.0"}}' };
+test('a mention of SSRF is not a guard against it', () => {
+  const route = (guard) => `import { type Request, type Response } from 'express'\nexport function profileImageUrlUpload () {\n  return async (req: Request, res: Response) => {\n    const url = req.body.imageUrl // TODO: block SSRF\n${guard}    const response = await fetch(url)\n    res.send(await response.text())\n  }\n}\n`;
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/profileImageUrlUpload.ts': route('') }),
+    ['high: Server fetches any address a user gives it @ routes/profileImageUrlUpload.ts:5']);
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/profileImageUrlUpload.ts': route("    if (isPrivate(new URL(url).hostname)) return res.status(400).end()\n") }), []);
+});
+
+test('a basket fetched by ID with the shorthand where: { id }, and one tied to its owner', () => {
+  const route = (owner) => `import { type Request, type Response } from 'express'\nexport function retrieveBasket () {\n  return async (req: Request, res: Response) => {\n    const id = req.params.id\n    const basket = await BasketModel.findOne({ where: { id${owner} } })\n    res.json(basket)\n  }\n}\n`;
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route('') }),
+    ["high: Records fetched by ID without checking whose they are @ routes/basket.ts"]);
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route(', userId: res.locals.user.id') }), []);
+  // Sequelize names the owner column UserId.
+  assert.deepEqual(scan({ ...EXPRESS, 'routes/basket.ts': route(', UserId: req.body.UserId') }), []);
+});

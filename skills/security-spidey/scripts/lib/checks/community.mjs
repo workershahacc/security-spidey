@@ -63,7 +63,8 @@ export function auditCommunity(project, gates) {
     // Link previews and "import from URL": the server fetches an address the user chose.
     const urlNames = fromRequest(names, 'url|link|href|uri|target|src|image|imageUrl|image_url|avatar|avatarUrl|callback|callbackUrl|webhook|webhookUrl|feed|site|website');
     const ssrf = text.match(new RegExp(String.raw`\b(?:fetch|axios(?:\.(?:get|post|request))?|got(?:\.get)?|request|http\.get|https\.get|ky(?:\.get)?|needle|superagent\.get|requests\.get|httpx\.get|urlopen)\s*\(\s*(?:new\s+URL\(\s*)?${urlNames}`));
-    if (ssrf && !/request-filtering-agent|ssrf|isPrivate|private\s*ip|allowed_?hosts|ALLOWED_HOSTS|allowlist|hostname\s*(?:===|!==|\)\s*\.includes)|\.endsWith\(\s*['"]\./i.test(text)) {
+    // A guard is code: a filtering package or a call such as ssrfFilter(url). A comment or a flag named after SSRF is not.
+    if (ssrf && !/request-filtering-agent|ssrf-req-filter|\b\w*ssrf\w*\s*\(|isPrivate|private\s*ip|allowed_?hosts|ALLOWED_HOSTS|allowlist|hostname\s*(?:===|!==|\)\s*\.includes)|\.endsWith\(\s*['"]\./i.test(text)) {
       add({ severity: 'high', title: 'Server fetches any address a user gives it', where: at(file, text, ssrf.index), impact: 'A user can point it at addresses only your server can reach (cloud metadata with its keys, admin panels, databases) and read the answer through your preview.', fix: 'Allow only http(s) to public addresses: resolve the host, refuse private, loopback and link-local ranges, and do not follow redirects blindly (request-filtering-agent does this for Node).', verify: 'Ask it to fetch http://169.254.169.254/ and http://localhost/ on a local copy: both must be refused.', sheet: 'ssrf' });
     }
 
@@ -104,10 +105,10 @@ export function auditCommunity(project, gates) {
     }
 
     // One customer reading another's records by changing an ID.
-    if (/orders?|invoices?|bookings?|messages?|profiles?|users?|accounts?|documents?|files?|tickets?|payments?|subscriptions?|notes?|chats?/i.test(where)) {
+    if (/orders?|baskets?|carts?|addresse?s?|invoices?|bookings?|messages?|profiles?|users?|accounts?|documents?|files?|tickets?|payments?|subscriptions?|notes?|chats?/i.test(where)) {
       const names = requestNames(text);
-      const byId = text.match(new RegExp(String.raw`(?:findUnique|findFirst|findById|findOne|findByPk|\.eq|\.match|get|where)\s*\(\s*(?:\{\s*(?:where\s*:\s*\{\s*)?id\s*:\s*|['"]id['"]\s*,\s*)?${fromRequest(names, 'id|orderId|order_id|bookingId|userId|user_id|invoiceId|messageId|documentId|fileId')}`));
-      const owner = /\b(?:user_?id|owner(?:_?id)?|customer_?id|author_?id|account_?id|created_by|member_?id)\b\s*[:=,]|session\??\.user|auth\.uid\s*\(|getUser\s*\(|currentUser|user\.id|ctx\.user|req\.user|locals\.user/.test(text);
+      const byId = text.match(new RegExp(String.raw`(?:findUnique|findFirst|findById|findOne|findByPk|\.eq|\.match|get|where)\s*\(\s*(?:\{\s*(?:where\s*:\s*\{\s*)?(?:id\s*:\s*)?|['"]id['"]\s*,\s*)?${fromRequest(names, 'id|orderId|order_id|bookingId|userId|user_id|invoiceId|messageId|documentId|fileId')}`));
+      const owner = /\b(?:user_?id|owner(?:_?id)?|customer_?id|author_?id|account_?id|created_by|member_?id)\b\s*[:=,]|session\??\.user|auth\.uid\s*\(|getUser\s*\(|currentUser|user\.id|ctx\.user|req\.user|locals\.user/i.test(text); // i: Sequelize names the column UserId
       if (byId && !owner) {
         add({ severity: SIGNALS.login.test(text) ? 'medium' : 'high', title: "Records fetched by ID without checking whose they are", where, impact: "Someone can change the number or ID in the address and read or change another customer's order, booking or messages.", fix: 'Add the owner to the lookup (where id = ? and user_id = the signed-in user), or check ownership before answering.', verify: 'Sign in as one test user and request another test user\'s record: it must answer 404 or 403.', sheet: 'idor' });
       }
