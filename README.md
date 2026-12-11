@@ -111,7 +111,7 @@ Exit code 1 means critical or high findings; 2 means a check did not run; 64 mea
 npm test
 ```
 
-No dependencies. Set `SPIDEY_E2E=1` to also run the ZAP safety test, which proves a passive scan submits no form. The GitHub Actions workflow in `.github/workflows/test.yml` runs the tests on Windows, macOS and Linux, each with Node 20 and 24, on every push to main and every pull request. It does not run ZAP or the other scanners: those are tested on a developer machine with `SPIDEY_E2E=1`.
+No dependencies. Set `SPIDEY_E2E=1` to also run the ZAP safety test, which proves a passive scan submits no form. The GitHub Actions workflow in `.github/workflows/test.yml` runs the tests on Windows, macOS and Linux, each with Node 20 and 24, on every push to main and every pull request. CI installs no scanners: the tests that call real scanners run only where those are installed, and the ZAP test only with `SPIDEY_E2E=1`.
 
 What is covered, and against which standards (OWASP Top 10 2025, ASVS 5.0, API Top 10, LLM Top 10, automated threats), is in [docs/coverage.md](docs/coverage.md). Every outside project considered is in [docs/sources.md](docs/sources.md).
 
